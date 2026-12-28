@@ -1,0 +1,142 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:iftariye_v2/app_state.dart';
+import 'package:iftariye_v2/data/places.dart';
+import 'package:iftariye_v2/data/prayer_api.dart';
+import 'package:iftariye_v2/data/weather.dart';
+import 'package:iftariye_v2/main.dart';
+import 'package:iftariye_v2/models.dart';
+import 'package:iftariye_v2/ui/mahya_text.dart';
+import 'package:iftariye_v2/ui/settings_page.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+
+String read(String p) => File(p).readAsStringSync();
+
+void main() {
+  tzdata.initializeTimeZones();
+  final index = PlaceIndex.parse(read('assets/data/regions.json'));
+
+  setUpAll(() async {
+    await initializeDateFormatting('tr');
+    for (final (family, file) in [
+      ('Reem Kufi', 'ReemKufi'),
+      ('Figtree', 'Figtree'),
+    ]) {
+      final bytes = File('assets/fonts/$file.ttf').readAsBytesSync();
+      await (FontLoader(family)
+            ..addFont(Future.value(ByteData.sublistView(bytes))))
+          .load();
+    }
+  });
+
+  Future<AppState> make({bool withPlace = true}) async {
+    SharedPreferences.setMockInitialValues({});
+    final s = AppState(
+      prefs: await SharedPreferences.getInstance(),
+      places: index,
+      api: PrayerApi(MockClient((r) async => http.Response.bytes(
+          utf8.encode(read(switch (r.url.host) {
+            'api.open-meteo.com' => 'test/weather_sample.json',
+            'api.aladhan.com' => 'test/aladhan_sample.json',
+            _ => 'test/diyanet_sample.json',
+          })),
+          200))),
+      clock: () => tz.TZDateTime(turkey, 2026, 12, 28, 16, 45),
+    );
+    if (withPlace) await s.setPlace(index.match('İstanbul', 'Kartal')!);
+    return s;
+  }
+
+  test('mahya deseni', () {
+    expect(clockText(const Duration(hours: 1, minutes: 5, seconds: 9)), '01:05:09');
+    expect(clockText(const Duration(seconds: -3)), '00:00:00');
+    expect(mahyaPattern('88:88:88').length, mahyaColumns * 7);
+    expect(mahyaPattern('01:05:09').where((b) => b).length, greaterThan(60));
+  });
+
+  test('hava durumu okunur', () {
+    final w = Weather.parse(jsonDecode(read('test/weather_sample.json')));
+    expect(w.at('2026-12-28', '17:50'), w.hourly['2026-12-28T18']);
+    expect(w.hourly.length, 48);
+  });
+
+  for (final (name, size, scale) in [
+    ('küçük telefon', const Size(320, 640), 1.0),
+    ('telefon, büyük yazı', const Size(390, 844), 1.6),
+    ('tablet', const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('her ekran taşmadan açılır: $name', (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearAllTestValues);
+      final s = (await t.runAsync(make))!;
+      await t.pumpWidget(IftariyeApp(state: s));
+      await t.pump(const Duration(milliseconds: 1200));
+      await t.pump(const Duration(milliseconds: 1500));
+      expect(find.text('Akşama'), findsOneWidget);
+      for (final tab in ['İmsakiye', 'Zikir', 'Kıble', 'Oruç']) {
+        await t.tap(find.descendant(
+            of: find.byType(NavigationBar), matching: find.text(tab)));
+        await t.pump(const Duration(milliseconds: 600));
+        expect(t.takeException(), isNull, reason: tab);
+      }
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('zikir sayar, oruç işaretlenir', (t) async {
+    final s = (await t.runAsync(make))!;
+    await t.pumpWidget(IftariyeApp(state: s, intro: false));
+    await t.tap(find.text('Zikir'));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('0'));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(s.dhikr, 1);
+    await t.tap(find.text('Oruç'));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.ensureVisible(find.text('28').last);
+    await t.pump();
+    await t.tap(find.text('28').last);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(s.fasts.values, [Fast.kept]);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('ilk açılışta ilçe seçilir', (t) async {
+    final s = (await t.runAsync(() => make(withPlace: false)))!;
+    await t.pumpWidget(IftariyeApp(state: s, intro: false));
+    await t.pump();
+    await t.enterText(find.byType(TextField), 'sile');
+    await t.pump();
+    await t.tap(find.text('Şile'));
+    for (var i = 0; i < 6; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(s.place?.district, 'Şile');
+    expect(find.text('Akşama'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('ayarlar açılır ve kaydedilir', (t) async {
+    final s = (await t.runAsync(make))!;
+    await t.pumpWidget(MaterialApp(
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('tr')],
+        home: SettingsPage(state: s)));
+    await t.tap(find.text('30 dk').first);
+    await t.pump();
+    expect(s.settings.iftarSoonMinutes, 30);
+  });
+}
