@@ -101,20 +101,26 @@ class _QiblaPageState extends State<QiblaPage> {
             Expanded(
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
+                  constraints: const BoxConstraints(maxWidth: 460),
                   child: AspectRatio(
                     aspectRatio: 1,
                     child: TweenAnimationBuilder<double>(
                       tween: Tween(end: _aligned ? 1 : 0),
                       duration: const Duration(milliseconds: 500),
-                      builder: (context, glow, _) => CustomPaint(
-                        painter: _DialPainter(
-                          heading: h ?? 0,
-                          bearing: _bearing,
-                          glow: glow,
-                          ink: c.onSurface,
-                          muted: c.outlineVariant,
-                        ),
+                      builder: (context, glow, _) => Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          CustomPaint(painter: _CasePainter(glow)),
+                          Transform.rotate(
+                            angle: -(h ?? 0) * pi / 180,
+                            child: RepaintBoundary(
+                              child: CustomPaint(
+                                painter: _RosePainter(_bearing),
+                              ),
+                            ),
+                          ),
+                          CustomPaint(painter: _GlassPainter(glow)),
+                        ],
                       ),
                     ),
                   ),
@@ -123,7 +129,13 @@ class _QiblaPageState extends State<QiblaPage> {
             ),
             Semantics(
               liveRegion: _aligned,
-              child: Text(message, style: t.textTheme.headlineMedium),
+              child: Text(
+                message,
+                style: t.textTheme.headlineMedium?.copyWith(
+                  fontSize: 30,
+                  color: _aligned ? Mahya.bulb : null,
+                ),
+              ),
             ),
             const SizedBox(height: 8),
             Padding(
@@ -142,126 +154,329 @@ class _QiblaPageState extends State<QiblaPage> {
   }
 }
 
-class _DialPainter extends CustomPainter {
-  _DialPainter({
-    required this.heading,
-    required this.bearing,
-    required this.glow,
-    required this.ink,
-    required this.muted,
-  });
+const _rad = pi / 180;
 
-  final double heading, bearing, glow;
-  final Color ink, muted;
+/// Pusulanın dönmeyen gövdesi: pirinç çember ve lacivert kadran.
+class _CasePainter extends CustomPainter {
+  _CasePainter(this.glow);
+
+  final double glow;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const rad = pi / 180;
     final c = size.center(Offset.zero);
-    final r = size.shortestSide * 0.38;
-    Offset at(double deg, double radius) =>
-        c + Offset(sin(deg * rad), -cos(deg * rad)) * radius;
-
-    if (glow > 0) {
-      canvas.drawCircle(
-        c,
-        r * 1.3,
+    final r = size.shortestSide * 0.44;
+    canvas
+      ..drawCircle(
+        c + Offset(0, r * 0.05),
+        r * 1.02,
         Paint()
-          ..shader = RadialGradient(
-            colors: [
-              Mahya.bulb.withValues(alpha: 0.42 * glow),
-              Mahya.bulb.withValues(alpha: 0),
-            ],
-          ).createShader(Rect.fromCircle(center: c, radius: r * 1.3)),
+          ..color = const Color(0xB3000208)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.08),
+      )
+      ..drawCircle(
+        c,
+        r * 1.02,
+        Paint()
+          ..color = Mahya.bulb.withValues(alpha: 0.55 * glow)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.12),
       );
-    }
-    // 72 ışıklık halka; hizalanınca kıbleden iki yana doğru yanar.
-    final target = bearing - heading;
-    for (var i = 0; i < 72; i++) {
-      final a = i * 5 - heading;
-      final away = ((a - target + 540) % 360 - 180).abs() / 180;
-      final on = ((glow * 1.3 - away) / 0.3).clamp(0.0, 1.0);
-      final p = at(a, r);
-      final dot = i % 18 == 0 ? 4.5 : 2.6;
-      if (on > 0) {
-        canvas.drawCircle(
-          p,
-          dot * 2.6,
-          Paint()..color = Mahya.bulb.withValues(alpha: 0.3 * on),
-        );
-      }
-      canvas.drawCircle(
-        p,
-        dot,
-        Paint()..color = Color.lerp(muted, const Color(0xFFF0B03C), on)!,
-      );
-    }
-    for (final (deg, label) in [(0, 'K'), (90, 'D'), (180, 'G'), (270, 'B')]) {
-      final tp = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: TextStyle(
-            fontFamily: Mahya.display,
-            fontSize: 22,
-            color: deg == 0 ? Mahya.coral : ink,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(
-        canvas,
-        at(deg - heading, r * 0.82) - tp.size.center(Offset.zero),
-      );
-    }
-    // Telefonun baktığı yön
-    canvas.drawPath(
-      Path()
-        ..moveTo(c.dx, c.dy - r * 1.2)
-        ..lineTo(c.dx - 9, c.dy - r * 1.2 - 15)
-        ..lineTo(c.dx + 9, c.dy - r * 1.2 - 15)
-        ..close(),
-      Paint()..color = ink,
-    );
-    // Kâbe'ye uzanan çizgi
-    canvas.drawLine(
-      c,
-      at(target, r * 0.5),
-      Paint()
-        ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round
-        ..color = Color.lerp(Mahya.turquoise, const Color(0xFFF0B03C), glow)!,
-    );
-    canvas.drawCircle(c, 5, Paint()..color = ink);
+    // Çevresi dönülünce ışık alan ve gölgede kalan yerleri olan pirinç
+    const brass = [
+      Color(0xFFF9E3A8),
+      Color(0xFFB07E2C),
+      Color(0xFF6E4914),
+      Color(0xFFD9AC54),
+      Color(0xFFFFF1C9),
+      Color(0xFF9A6B22),
+      Color(0xFF5E3D10),
+      Color(0xFFC6963F),
+      Color(0xFFF9E3A8),
+    ];
+    final box = Rect.fromCircle(center: c, radius: r);
     canvas
-      ..save()
-      ..translate(at(target, r * 0.62).dx, at(target, r * 0.62).dy)
-      ..rotate(target * rad);
-    final k = r * 0.13;
-    final box = Rect.fromCenter(
-      center: Offset.zero,
-      width: k * 2,
-      height: k * 2,
-    );
-    canvas
-      ..drawRRect(
-        RRect.fromRectAndRadius(box.inflate(1.5), const Radius.circular(4)),
-        Paint()..color = const Color(0xFFB98A2E),
+      ..drawCircle(
+        c,
+        r,
+        Paint()
+          ..shader = const SweepGradient(
+            colors: brass,
+            transform: GradientRotation(-pi * 0.7),
+          ).createShader(box),
       )
-      ..drawRRect(
-        RRect.fromRectAndRadius(box, const Radius.circular(3)),
-        Paint()..color = const Color(0xFF14151F),
+      ..drawCircle(
+        c,
+        r * 0.925,
+        Paint()
+          ..shader = const SweepGradient(
+            colors: brass,
+            transform: GradientRotation(pi * 0.3),
+          ).createShader(box),
       )
-      ..drawRect(
-        Rect.fromLTWH(-k, -k * 0.5, k * 2, k * 0.3),
-        Paint()..color = Mahya.bulb,
-      )
-      ..restore();
+      ..drawCircle(
+        c,
+        r * 0.9,
+        Paint()
+          ..shader = const RadialGradient(
+            center: Alignment(0, -0.25),
+            radius: 1.1,
+            colors: [Color(0xFF2B3A80), Color(0xFF151E4E), Color(0xFF090E2A)],
+            stops: [0, 0.6, 1],
+          ).createShader(box),
+      );
   }
 
   @override
-  bool shouldRepaint(_DialPainter old) =>
-      old.heading != heading ||
-      old.glow != glow ||
-      old.ink != ink ||
-      old.bearing != bearing;
+  bool shouldRepaint(_CasePainter old) => old.glow != glow;
+}
+
+/// Telefonla birlikte dönen gül: dereceler, yönler, yıldız ve kıble ibresi.
+class _RosePainter extends CustomPainter {
+  _RosePainter(this.bearing);
+
+  final double bearing;
+
+  static const _gold = Color(0xFFE0B765);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.shortestSide * 0.44;
+    canvas.translate(size.width / 2, size.height / 2);
+
+    for (var d = 0; d < 360; d += 3) {
+      final major = d % 30 == 0, mid = d % 15 == 0;
+      canvas
+        ..save()
+        ..rotate(d * _rad)
+        ..drawLine(
+          Offset(0, -r * 0.875),
+          Offset(
+            0,
+            -r *
+                (major
+                    ? 0.8
+                    : mid
+                    ? 0.825
+                    : 0.845),
+          ),
+          Paint()
+            ..strokeWidth = r * (major ? 0.014 : 0.007)
+            ..color = major ? _gold : const Color(0xFF9AA6DA),
+        )
+        ..restore();
+      if (major && d % 90 != 0) {
+        _text(canvas, '$d', d, r * 0.735, r * 0.072, const Color(0xFFC3CBEE));
+      }
+    }
+    _star(canvas, r);
+    for (final (d, label) in [(0, 'K'), (90, 'D'), (180, 'G'), (270, 'B')]) {
+      _text(
+        canvas,
+        label,
+        d,
+        r * 0.7,
+        r * 0.17,
+        d == 0 ? const Color(0xFFFF7A66) : Colors.white,
+      );
+    }
+    _needle(canvas, r);
+  }
+
+  /// Selçuklu yıldızı: iç içe geçen iki kare ve ışınları
+  void _star(Canvas canvas, double r) {
+    for (var i = 0; i < 16; i++) {
+      final main = i.isEven;
+      final len = r * (main ? (i % 4 == 0 ? 0.58 : 0.44) : 0.3);
+      final half = r * (main ? 0.075 : 0.045);
+      canvas
+        ..save()
+        ..rotate(i * pi / 8);
+      for (final side in [-1.0, 1.0]) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(0, -len)
+            ..lineTo(side * half, -half * 2)
+            ..lineTo(0, 0)
+            ..close(),
+          Paint()
+            ..color = side < 0
+                ? const Color(0xFF55659F)
+                : const Color(0xFF2C3972),
+        );
+      }
+      canvas.restore();
+    }
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.009
+      ..color = _gold.withValues(alpha: 0.75);
+    final half = r * 0.235;
+    for (final a in [0.0, pi / 4]) {
+      canvas
+        ..save()
+        ..rotate(a)
+        ..drawRect(
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: half * 2,
+            height: half * 2,
+          ),
+          line,
+        )
+        ..restore();
+    }
+    canvas
+      ..drawCircle(Offset.zero, r * 0.335, line)
+      ..drawCircle(
+        Offset.zero,
+        r * 0.62,
+        line..color = _gold.withValues(alpha: 0.3),
+      );
+  }
+
+  void _needle(Canvas canvas, double r) {
+    canvas
+      ..save()
+      ..rotate(bearing * _rad);
+    final needle = Path()
+      ..moveTo(0, -r * 0.4)
+      ..lineTo(r * 0.062, 0)
+      ..lineTo(0, r * 0.36)
+      ..lineTo(-r * 0.062, 0)
+      ..close();
+    canvas.drawPath(
+      needle.shift(Offset(r * 0.012, r * 0.02)),
+      Paint()
+        ..color = const Color(0x99000208)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.018),
+    );
+    for (final (side, front, back) in [
+      (-1.0, const Color(0xFFFFE7A6), const Color(0xFFD5DBEC)),
+      (1.0, const Color(0xFFD9962A), const Color(0xFF7F8AAE)),
+    ]) {
+      for (final (tip, color) in [(-r * 0.4, front), (r * 0.36, back)]) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(0, tip)
+            ..lineTo(side * r * 0.062, 0)
+            ..lineTo(0, 0)
+            ..close(),
+          Paint()..color = color,
+        );
+      }
+    }
+    canvas.translate(0, -r * 0.51);
+    _kaaba(canvas, r * 0.1);
+    canvas.restore();
+  }
+
+  void _kaaba(Canvas canvas, double k) {
+    final box = Rect.fromLTRB(-k, -k, k, k);
+    const gold = Color(0xFFF3C55F);
+    canvas
+      ..drawRRect(
+        RRect.fromRectAndRadius(
+          box.inflate(k * 0.16),
+          Radius.circular(k * 0.2),
+        ),
+        Paint()..color = gold,
+      )
+      ..drawRect(box, Paint()..color = const Color(0xFF111219))
+      ..drawRect(
+        Rect.fromLTRB(-k, -k * 0.58, k, -k * 0.26),
+        Paint()..color = gold,
+      )
+      ..drawRect(
+        Rect.fromLTRB(k * 0.12, k * 0.1, k * 0.58, k),
+        Paint()..color = gold,
+      );
+  }
+
+  static void _text(
+    Canvas canvas,
+    String text,
+    int degree,
+    double radius,
+    double size,
+    Color color,
+  ) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: size > 20 ? Mahya.display : 'Figtree',
+          fontSize: size,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    canvas
+      ..save()
+      ..rotate(degree * _rad)
+      ..translate(0, -radius);
+    tp.paint(canvas, -tp.size.center(Offset.zero));
+    canvas.restore();
+    tp.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_RosePainter old) => old.bearing != bearing;
+}
+
+/// En üstte: orta pim, cam yansıması ve telefonun baktığı yön.
+class _GlassPainter extends CustomPainter {
+  _GlassPainter(this.glow);
+
+  final double glow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide * 0.44;
+    final pin = Rect.fromCircle(center: c, radius: r * 0.05);
+    canvas
+      ..drawCircle(
+        c,
+        r * 0.05,
+        Paint()
+          ..shader = const RadialGradient(
+            center: Alignment(-0.4, -0.5),
+            radius: 1.1,
+            colors: [Color(0xFFFFF4D2), Color(0xFFC9963C), Color(0xFF5E3D10)],
+          ).createShader(pin),
+      )
+      ..save()
+      ..clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r * 0.9)))
+      ..drawOval(
+        Rect.fromCenter(
+          center: c - Offset(0, r * 0.72),
+          width: r * 1.9,
+          height: r * 1.1,
+        ),
+        Paint()
+          ..shader =
+              const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x26FFFFFF), Color(0x05FFFFFF)],
+              ).createShader(
+                Rect.fromLTRB(0, c.dy - r, size.width, c.dy - r * 0.17),
+              ),
+      )
+      ..restore()
+      ..drawPath(
+        Path()
+          ..moveTo(c.dx, c.dy - r * 0.83)
+          ..lineTo(c.dx - r * 0.07, c.dy - r * 1.03)
+          ..lineTo(c.dx + r * 0.07, c.dy - r * 1.03)
+          ..close(),
+        Paint()
+          ..color = Color.lerp(const Color(0xFFFF7A66), Colors.white, glow)!,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_GlassPainter old) => old.glow != glow;
 }

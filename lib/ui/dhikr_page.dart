@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +39,29 @@ class DhikrPage extends StatelessWidget {
     builder: (_) => ListenableBuilder(
       listenable: state,
       builder: (context, _) => _LogSheet(state: state),
+    ),
+  );
+
+  Widget _number(ThemeData t, int inRound, int total, int target) => FittedBox(
+    child: Column(
+      children: [
+        Text(
+          '$inRound',
+          style: t.textTheme.displayLarge?.copyWith(
+            fontSize: 84,
+            height: 1,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        Text(
+          total > target ? 'Toplam $total' : '$target tane',
+          style: TextStyle(
+            fontSize: 21,
+            color: t.colorScheme.onSurfaceVariant,
+            fontFeatures: tabular,
+          ),
+        ),
+      ],
     ),
   );
 
@@ -89,52 +114,35 @@ class DhikrPage extends StatelessWidget {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 460),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 6,
-                        ),
-                        child: AspectRatio(
-                          aspectRatio: 1 / 1.16,
-                          child: LayoutBuilder(
-                            builder: (context, box) => Stack(
-                              children: [
-                                Positioned.fill(
-                                  child: Tesbih(count: inRound, target: target),
-                                ),
-                                Positioned(
-                                  top: box.maxWidth * 0.36,
-                                  left: box.maxWidth * 0.32,
-                                  width: box.maxWidth * 0.36,
-                                  height: box.maxWidth * 0.28,
-                                  child: FittedBox(
-                                    child: Column(
-                                      children: [
-                                        Text(
-                                          '$inRound',
-                                          style: t.textTheme.displayLarge
-                                              ?.copyWith(
-                                                fontSize: 84,
-                                                height: 1,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                        ),
-                                        Text(
-                                          n > target
-                                              ? 'Toplam $n'
-                                              : '$target tane',
-                                          style: TextStyle(
-                                            fontSize: 21,
-                                            color: c.onSurfaceVariant,
-                                            fontFeatures: tabular,
-                                          ),
-                                        ),
-                                      ],
+                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+                        child: LayoutBuilder(
+                          builder: (context, box) {
+                            final w = min(box.maxWidth, box.maxHeight / 1.12);
+                            final h = min(box.maxHeight, w * 1.42);
+                            return Center(
+                              child: SizedBox(
+                                width: w,
+                                height: h,
+                                child: Stack(
+                                  children: [
+                                    Positioned.fill(
+                                      child: Tesbih(
+                                        count: inRound,
+                                        target: target,
+                                      ),
                                     ),
-                                  ),
+                                    Positioned(
+                                      left: w * 0.27,
+                                      width: w * 0.46,
+                                      top: (h - w * 0.27) * 0.5 - w * 0.2,
+                                      height: w * 0.36,
+                                      child: _number(t, inRound, n, target),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),

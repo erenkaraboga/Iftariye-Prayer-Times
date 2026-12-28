@@ -11,7 +11,7 @@ import 'package:iftariye_v2/data/prayer_api.dart';
 import 'package:iftariye_v2/data/weather.dart';
 import 'package:iftariye_v2/main.dart';
 import 'package:iftariye_v2/models.dart';
-import 'package:iftariye_v2/ui/arch_nav.dart';
+import 'package:iftariye_v2/ui/pill_nav.dart';
 import 'package:iftariye_v2/ui/mahya_text.dart';
 import 'package:iftariye_v2/ui/settings_page.dart';
 import 'package:iftariye_v2/ui/tesbih.dart';
@@ -85,16 +85,16 @@ void main() {
     expect(again.dhikrLog.single.name, 'Salavat');
   });
 
-  test('tesbihte hedef kadar tane var', () {
-    for (final n in [33, 99, 100]) {
-      expect(tesbihRings(n).reduce((a, b) => a + b), n);
-    }
+  test('uzun tesbihte her 33 tanede bir nişane var', () {
+    expect([33, 99, 100].map(Tesbih.stopsFor), [0, 2, 3]);
   });
 
   test('hava durumu okunur', () {
     final w = Weather.parse(jsonDecode(read('test/weather_sample.json')));
     expect(w.at('2026-12-28', '17:50'), w.hourly['2026-12-28T18']);
     expect(w.hourly.length, 48);
+    expect(w.days.length, 5);
+    expect(w.days.first, (date: '2026-12-28', code: 61, max: 7.1, min: 5.5));
   });
 
   for (final (name, size, scale) in [
@@ -118,12 +118,15 @@ void main() {
         expect(find.byType(SingleChildScrollView), findsNothing);
         expect(
           t.getBottomLeft(find.text('Yatsı')).dy,
-          lessThan(t.getTopLeft(find.byType(ArchNav)).dy),
+          lessThan(t.getTopLeft(find.byType(PillNav)).dy),
         );
       }
       for (final tab in ['İmsakiye', 'Zikir', 'Kıble', 'Oruç']) {
         await t.tap(
-          find.descendant(of: find.byType(ArchNav), matching: find.text(tab)),
+          find.descendant(
+            of: find.byType(PillNav),
+            matching: find.byTooltip(tab),
+          ),
         );
         await t.pump(const Duration(milliseconds: 600));
         expect(t.takeException(), isNull, reason: tab);
@@ -135,12 +138,12 @@ void main() {
   testWidgets('zikir sayar, oruç işaretlenir', (t) async {
     final s = (await t.runAsync(make))!;
     await t.pumpWidget(IftariyeApp(state: s, intro: false));
-    await t.tap(find.text('Zikir'));
+    await t.tap(find.byTooltip('Zikir'));
     await t.pump(const Duration(milliseconds: 500));
     await t.tap(find.text('0'));
     await t.pump(const Duration(milliseconds: 500));
     expect(s.dhikr, 1);
-    await t.tap(find.text('Oruç'));
+    await t.tap(find.byTooltip('Oruç'));
     await t.pump(const Duration(milliseconds: 500));
     await t.ensureVisible(find.text('28').last);
     await t.pump();

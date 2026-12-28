@@ -15,7 +15,7 @@ import 'ui/dhikr_page.dart';
 import 'ui/fast_page.dart';
 import 'ui/home_page.dart';
 import 'ui/intro.dart';
-import 'ui/arch_nav.dart';
+import 'ui/pill_nav.dart';
 import 'ui/place_picker.dart';
 import 'ui/qibla_page.dart';
 import 'ui/theme.dart';
@@ -54,9 +54,7 @@ class IftariyeApp extends StatelessWidget {
       locale: const Locale('tr'),
       supportedLocales: const [Locale('tr')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: mahyaTheme(Brightness.light),
-      darkTheme: mahyaTheme(Brightness.dark),
-      themeMode: ThemeMode.values.byName(state.settings.theme),
+      theme: mahyaTheme(),
       home: intro ? Intro(child: Shell(state: state)) : Shell(state: state),
     ),
   );
@@ -105,9 +103,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         QiblaPage(state: s, active: _tab == 3),
         FastPage(state: s),
       ];
-      final dark = _tab == 0 || Theme.of(context).brightness == Brightness.dark;
       return AnnotatedRegion<SystemUiOverlayStyle>(
-        value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        value: SystemUiOverlayStyle.light,
         child: Scaffold(
           body: IndexedStack(
             index: _tab,
@@ -117,13 +114,14 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             ],
           ),
           extendBody: true,
-          bottomNavigationBar: ArchNav(
+          bottomNavigationBar: PillNav(
+            fade: _tab == 0 ? null : Theme.of(context).colorScheme.surface,
             index: _tab,
             onSelect: (i) => setState(() => _tab = i),
             items: const [
               (icon: Icons.mosque, label: 'Vakitler'),
               (icon: Icons.calendar_month, label: 'İmsakiye'),
-              (icon: Icons.touch_app, label: 'Zikir'),
+              (icon: null, label: 'Zikir'),
               (icon: Icons.explore, label: 'Kıble'),
               (icon: Icons.nights_stay, label: 'Oruç'),
             ],

@@ -136,20 +136,6 @@ class SettingsPage extends StatelessWidget {
           s.religiousDays,
           (s, v) => s.religiousDays = v,
         ),
-        title('Görünüm'),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-          child: SegmentedButton<String>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: 'system', label: Text('Telefon')),
-              ButtonSegment(value: 'light', label: Text('Açık')),
-              ButtonSegment(value: 'dark', label: Text('Koyu')),
-            ],
-            selected: {s.theme},
-            onSelectionChanged: (v) => set((s) => s.theme = v.first),
-          ),
-        ),
         if (Platform.isAndroid)
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 20),

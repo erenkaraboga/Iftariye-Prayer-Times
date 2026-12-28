@@ -15,6 +15,7 @@ import 'settings_page.dart';
 import 'sky.dart';
 import 'theme.dart';
 import 'ticker_text.dart';
+import 'weather_icon.dart';
 
 const hijriMonths = [
   'Muharrem',
@@ -77,7 +78,7 @@ class _HomePageState extends State<HomePage>
   Widget build(BuildContext context) {
     final look = SkyLook.at(s.today, s.now);
     return Theme(
-      data: mahyaTheme(Brightness.dark),
+      data: mahyaTheme(),
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.25,
         child: Material(
@@ -111,11 +112,16 @@ class _HomePageState extends State<HomePage>
     final above = pad.top + header + dateH + tickerH + labelH;
     final fixed = above + countH + unitsH + gridH + pad.bottom + 10;
     final showEvent = fixed + eventH + minScene <= size.height;
-    final height = max(
-      size.height,
-      fixed + minScene + (showEvent ? eventH : 0),
-    );
-    final skyH = height - gridH - pad.bottom - 10 - (showEvent ? eventH : 0);
+    final forecast = [
+      ...?s.weather?.days.where((d) => d.date.compareTo(dateKey(date)) >= 0),
+    ];
+    final forecastH = 92 * scale;
+    final showForecast =
+        forecast.length > 1 &&
+        fixed + eventH + forecastH + minScene <= size.height;
+    final below = (showEvent ? eventH : 0) + (showForecast ? forecastH : 0.0);
+    final height = max(size.height, fixed + minScene + below);
+    final skyH = height - gridH - pad.bottom - 10 - below;
 
     final scene = SizedBox(
       width: size.width,
@@ -169,6 +175,12 @@ class _HomePageState extends State<HomePage>
                       now: now,
                       next: next?.day.date == today.date ? next?.prayer : null,
                     ),
+                  ),
+                if (showForecast)
+                  Container(
+                    height: forecastH,
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                    child: ForecastStrip(days: forecast, today: dateKey(date)),
                   ),
                 if (showEvent)
                   SizedBox(height: eventH, child: _event(date, today)),
@@ -358,7 +370,7 @@ class _HomePageState extends State<HomePage>
         style: const TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF8BE0DC),
+          color: Mahya.bulb,
         ),
       ),
     );

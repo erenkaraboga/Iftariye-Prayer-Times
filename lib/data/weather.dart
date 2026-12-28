@@ -19,14 +19,20 @@ enum Sky { clear, cloudy, fog, rain, snow, storm }
   _ => (Sky.cloudy, 'Bulutlu'),
 };
 
+/// [date] yyyy-MM-dd
+typedef DayWeather = ({String date, int code, double max, double min});
+
 class Weather {
-  const Weather(this.temperature, this.code, this.hourly);
+  const Weather(this.temperature, this.code, this.hourly, this.days);
 
   final double temperature;
   final int code;
 
   /// yyyy-MM-ddTHH (Türkiye saati) → derece
   final Map<String, double> hourly;
+
+  /// Bugünden başlayarak beş gün
+  final List<DayWeather> days;
 
   Sky get sky => describeWeather(code).$1;
   String get label => describeWeather(code).$2;
@@ -41,6 +47,7 @@ class Weather {
   factory Weather.parse(dynamic j) {
     final times = (j['hourly']['time'] as List).cast<String>();
     final temps = j['hourly']['temperature_2m'] as List;
+    final daily = j['daily'];
     return Weather(
       (j['current']['temperature_2m'] as num).toDouble(),
       (j['current']['weather_code'] as num).toInt(),
@@ -49,6 +56,18 @@ class Weather {
           if (temps[i] != null)
             times[i].substring(0, 13): (temps[i] as num).toDouble(),
       },
+      [
+        for (final (i, date) in (daily['time'] as List).indexed)
+          if (daily['weather_code'][i] != null &&
+              daily['temperature_2m_max'][i] != null &&
+              daily['temperature_2m_min'][i] != null)
+            (
+              date: date as String,
+              code: (daily['weather_code'][i] as num).toInt(),
+              max: (daily['temperature_2m_max'][i] as num).toDouble(),
+              min: (daily['temperature_2m_min'][i] as num).toDouble(),
+            ),
+      ],
     );
   }
 }
@@ -59,7 +78,8 @@ Future<Weather> fetchWeather(http.Client client, Place place) async {
     'longitude': place.lon.toStringAsFixed(2),
     'current': 'temperature_2m,weather_code',
     'hourly': 'temperature_2m',
-    'forecast_days': '2',
+    'daily': 'weather_code,temperature_2m_max,temperature_2m_min',
+    'forecast_days': '5',
     'timezone': 'Europe/Istanbul',
   });
   final r = await client.get(uri).timeout(const Duration(seconds: 10));
