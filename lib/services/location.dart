@@ -24,7 +24,8 @@ Future<Place> locate(PlaceIndex index) async {
     throw const UserError('Konum izni verilmedi. İlçenizi listeden seçin.');
   }
   try {
-    final pos = await Geolocator.getLastKnownPosition() ??
+    final pos =
+        await Geolocator.getLastKnownPosition() ??
         await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
             accuracy: LocationAccuracy.low,
@@ -32,8 +33,10 @@ Future<Place> locate(PlaceIndex index) async {
           ),
         );
     final marks = await Geocoding().placemarkFromCoordinates(
-        pos.latitude, pos.longitude,
-        locale: const Locale('tr', 'TR'));
+      pos.latitude,
+      pos.longitude,
+      locale: const Locale('tr', 'TR'),
+    );
     for (final m in marks) {
       final place = index.match(m.administrativeArea, m.subAdministrativeArea);
       if (place != null) return place.withPosition(pos.latitude, pos.longitude);

@@ -41,6 +41,7 @@ class AppState extends ChangeNotifier {
   Settings settings = Settings();
   Map<String, Fast> fasts = {};
   int dhikr = 0, dhikrTarget = 33;
+  List<DhikrRecord> dhikrLog = [];
   bool loading = false, offline = false;
   bool notificationsEnabled = true, exactAllowed = true;
   Weather? weather;
@@ -73,24 +74,36 @@ class AppState extends ChangeNotifier {
   }
 
   static List<PrayerDay> _parseDays(dynamic j) => [
-        for (final d in j as List) PrayerDay.fromJson(d as Map<String, dynamic>),
-      ];
+    for (final d in j as List) PrayerDay.fromJson(d as Map<String, dynamic>),
+  ];
 
   void _restore() {
-    settings =
-        _read('v3.settings', (j) => Settings.fromJson(j)) ?? Settings();
-    place = _read('v3.place', (j) => Place.fromJson(j)) ??
+    settings = _read('v3.settings', (j) => Settings.fromJson(j)) ?? Settings();
+    place =
+        _read('v3.place', (j) => Place.fromJson(j)) ??
         // 2.x sürümünde seçilmiş il ve ilçe
         places.match(prefs.getString('country'), prefs.getString('town'));
     days = _read('v3.days', _parseDays) ?? [];
     ramadan = _read('v3.ramadan', _parseDays) ?? [];
-    fasts = _read(
-            'v3.fasts',
-            (j) => (j as Map<String, dynamic>)
-                .map((k, v) => MapEntry(k, Fast.values.byName(v as String)))) ??
+    fasts =
+        _read(
+          'v3.fasts',
+          (j) => (j as Map<String, dynamic>).map(
+            (k, v) => MapEntry(k, Fast.values.byName(v as String)),
+          ),
+        ) ??
         {};
     dhikr = prefs.getInt('v3.dhikr') ?? 0;
     dhikrTarget = prefs.getInt('v3.dhikrTarget') ?? 33;
+    dhikrLog =
+        _read(
+          'v3.dhikrLog',
+          (j) => [
+            for (final r in j as List)
+              DhikrRecord.fromJson(r as Map<String, dynamic>),
+          ],
+        ) ??
+        [];
     final at = prefs.getInt('v3.fetchedAt');
     if (at != null) _fetchedAt = DateTime.fromMillisecondsSinceEpoch(at);
   }
@@ -162,16 +175,21 @@ class AppState extends ChangeNotifier {
       for (final d in days.where(inRange)) d.date: d,
     };
     final first = DateTime.parse(r.first), last = DateTime.parse(r.last);
-    final length = DateTime.utc(last.year, last.month, last.day)
-            .difference(DateTime.utc(first.year, first.month, first.day))
-            .inDays +
+    final length =
+        DateTime.utc(
+          last.year,
+          last.month,
+          last.day,
+        ).difference(DateTime.utc(first.year, first.month, first.day)).inDays +
         1;
     if (known.length < length) {
       try {
         final months = await Future.wait([
-          for (var m = DateTime(first.year, first.month);
-              !m.isAfter(last);
-              m = DateTime(m.year, m.month + 1))
+          for (
+            var m = DateTime(first.year, first.month);
+            !m.isAfter(last);
+            m = DateTime(m.year, m.month + 1)
+          )
             api.calculated(p, m.year, m.month),
         ]);
         for (final d in months.expand((m) => m).where(inRange)) {
@@ -183,13 +201,14 @@ class AppState extends ChangeNotifier {
     }
     if (place?.id != p.id) return;
     ramadan = [
-      for (final e in known.entries.toList()
-        ..sort((a, b) => a.key.compareTo(b.key)))
+      for (final e
+          in known.entries.toList()..sort((a, b) => a.key.compareTo(b.key)))
         // Hicri gün Diyanet takviminden sayılır; hesap kaynağı farklı olabilir.
         PrayerDay(
           date: e.key,
           times: e.value.times,
-          hijriDay: DateTime.parse('${e.key}T00:00:00Z')
+          hijriDay:
+              DateTime.parse('${e.key}T00:00:00Z')
                   .difference(DateTime.parse('${r.first}T00:00:00Z'))
                   .inDays +
               1,
@@ -255,7 +274,8 @@ class AppState extends ChangeNotifier {
 
   /// En eski kaza borcunu tutulmuş sayar.
   Future<void> settleOwed() async {
-    final owed = fasts.keys.where((k) => fasts[k] == Fast.owed).toList()..sort();
+    final owed = fasts.keys.where((k) => fasts[k] == Fast.owed).toList()
+      ..sort();
     if (owed.isEmpty) return;
     fasts[owed.first] = Fast.kept;
     notifyListeners();
@@ -263,7 +283,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _saveFasts() => prefs.setString(
-      'v3.fasts', jsonEncode(fasts.map((k, v) => MapEntry(k, v.name))));
+    'v3.fasts',
+    jsonEncode(fasts.map((k, v) => MapEntry(k, v.name))),
+  );
 
   /// Hedefe ulaşıldıysa true döner.
   bool countDhikr() {
@@ -279,6 +301,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Sayacı kayda geçirir ve sıfırlar. En yeni kayıt başta durur.
+  void saveDhikr(String name) {
+    if (dhikr == 0) return;
+    dhikrLog.insert(0, DhikrRecord(name, dhikr, now));
+    _saveDhikrLog();
+    resetDhikr();
+  }
+
+  void deleteDhikr(DhikrRecord record) {
+    dhikrLog.remove(record);
+    _saveDhikrLog();
+    notifyListeners();
+  }
+
+  void _saveDhikrLog() => prefs.setString('v3.dhikrLog', jsonEncode(dhikrLog));
+
   void setDhikrTarget(int target) {
     dhikrTarget = target;
     prefs.setInt('v3.dhikrTarget', target);
@@ -289,13 +327,15 @@ class AppState extends ChangeNotifier {
   Future<void> _publish() async {
     final n = notifications, p = place;
     if (n == null || p == null || days.isEmpty) return;
-    await n.replaceAll(planNotifications(
-      days: days,
-      settings: settings,
-      content: dailyContent,
-      now: now,
-      limit: Notifications.limit,
-    ));
+    await n.replaceAll(
+      planNotifications(
+        days: days,
+        settings: settings,
+        content: dailyContent,
+        now: now,
+        limit: Notifications.limit,
+      ),
+    );
     try {
       final events = [
         for (final d in days)

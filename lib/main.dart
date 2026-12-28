@@ -15,6 +15,7 @@ import 'ui/dhikr_page.dart';
 import 'ui/fast_page.dart';
 import 'ui/home_page.dart';
 import 'ui/intro.dart';
+import 'ui/lamp_nav.dart';
 import 'ui/place_picker.dart';
 import 'ui/qibla_page.dart';
 import 'ui/theme.dart';
@@ -46,19 +47,19 @@ class IftariyeApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: state,
-        builder: (context, _) => MaterialApp(
-          title: 'İftariye',
-          debugShowCheckedModeBanner: false,
-          locale: const Locale('tr'),
-          supportedLocales: const [Locale('tr')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          theme: mahyaTheme(Brightness.light),
-          darkTheme: mahyaTheme(Brightness.dark),
-          themeMode: ThemeMode.values.byName(state.settings.theme),
-          home: intro ? Intro(child: Shell(state: state)) : Shell(state: state),
-        ),
-      );
+    listenable: state,
+    builder: (context, _) => MaterialApp(
+      title: 'İftariye',
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('tr'),
+      supportedLocales: const [Locale('tr')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: mahyaTheme(Brightness.light),
+      darkTheme: mahyaTheme(Brightness.dark),
+      themeMode: ThemeMode.values.byName(state.settings.theme),
+      home: intro ? Intro(child: Shell(state: state)) : Shell(state: state),
+    ),
+  );
 }
 
 class Shell extends StatefulWidget {
@@ -93,60 +94,43 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: widget.state,
-        builder: (context, _) {
-          final s = widget.state;
-          if (s.place == null) return PlacePicker(state: s);
-          final pages = [
-            HomePage(state: s),
-            CalendarPage(state: s),
-            DhikrPage(state: s),
-            QiblaPage(state: s, active: _tab == 3),
-            FastPage(state: s),
-          ];
-          final dark = _tab == 0 ||
-              Theme.of(context).brightness == Brightness.dark;
-          return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-            child: Scaffold(
-              body: IndexedStack(
-                index: _tab,
-                children: [
-                  for (final (i, page) in pages.indexed)
-                    TickerMode(enabled: i == _tab, child: page),
-                ],
-              ),
-              bottomNavigationBar: Theme(
-                data: dark ? mahyaTheme(Brightness.dark) : Theme.of(context),
-                child: NavigationBar(
-                  selectedIndex: _tab,
-                  onDestinationSelected: (i) => setState(() => _tab = i),
-                  destinations: const [
-                    NavigationDestination(
-                        icon: Icon(Icons.mosque_outlined),
-                        selectedIcon: Icon(Icons.mosque),
-                        label: 'Vakitler'),
-                    NavigationDestination(
-                        icon: Icon(Icons.calendar_month_outlined),
-                        selectedIcon: Icon(Icons.calendar_month),
-                        label: 'İmsakiye'),
-                    NavigationDestination(
-                        icon: Icon(Icons.radio_button_unchecked),
-                        selectedIcon: Icon(Icons.radio_button_checked),
-                        label: 'Zikir'),
-                    NavigationDestination(
-                        icon: Icon(Icons.explore_outlined),
-                        selectedIcon: Icon(Icons.explore),
-                        label: 'Kıble'),
-                    NavigationDestination(
-                        icon: Icon(Icons.nights_stay_outlined),
-                        selectedIcon: Icon(Icons.nights_stay),
-                        label: 'Oruç'),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+    listenable: widget.state,
+    builder: (context, _) {
+      final s = widget.state;
+      if (s.place == null) return PlacePicker(state: s);
+      final pages = [
+        HomePage(state: s),
+        CalendarPage(state: s),
+        DhikrPage(state: s),
+        QiblaPage(state: s, active: _tab == 3),
+        FastPage(state: s),
+      ];
+      final dark = _tab == 0 || Theme.of(context).brightness == Brightness.dark;
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          body: IndexedStack(
+            index: _tab,
+            children: [
+              for (final (i, page) in pages.indexed)
+                TickerMode(enabled: i == _tab, child: page),
+            ],
+          ),
+          extendBody: true,
+          bottomNavigationBar: LampNav(
+            index: _tab,
+            fade: _tab == 0 ? null : Theme.of(context).colorScheme.surface,
+            onSelect: (i) => setState(() => _tab = i),
+            items: const [
+              (icon: Icons.mosque, label: 'Vakitler'),
+              (icon: Icons.calendar_month, label: 'İmsakiye'),
+              (icon: Icons.touch_app, label: 'Zikir'),
+              (icon: Icons.explore, label: 'Kıble'),
+              (icon: Icons.nights_stay, label: 'Oruç'),
+            ],
+          ),
+        ),
       );
+    },
+  );
 }

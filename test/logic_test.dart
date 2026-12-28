@@ -57,7 +57,10 @@ void main() {
 
   test('konum listesi: 81 il, her ilin merkezi eşleşir', () {
     expect(index.all.map((p) => p.province).toSet().length, 81);
-    expect(index.match('Istanbul', 'Kartal')!.id, index.all.firstWhere((p) => p.district == 'Kartal').id);
+    expect(
+      index.match('Istanbul', 'Kartal')!.id,
+      index.all.firstWhere((p) => p.district == 'Kartal').id,
+    );
     expect(index.match('Ankara', 'Çankaya')!.district, 'Ankara');
     expect(index.match('Bavaria', 'München'), isNull);
     expect(index.search('sile').first.district, 'Şile');
@@ -67,7 +70,12 @@ void main() {
   group('bildirimler', () {
     List<Planned> plan(Settings s, List<PrayerDay> d, DateTime now) =>
         planNotifications(
-            days: d, settings: s, content: dailyContent, now: now, limit: 400);
+          days: d,
+          settings: s,
+          content: dailyContent,
+          now: now,
+          limit: 400,
+        );
 
     test('iftara 1 saat kala, geri sayımlı', () {
       final p = plan(Settings(), feb, at(2, 8, 12, 30, 2027));
@@ -80,11 +88,16 @@ void main() {
 
     test('Ramazan dışında iftar bildirimi yok, istenirse var', () {
       final now = at(12, 28, 8, 0);
-      expect(plan(Settings(), days, now).any((p) => p.channel == Channel.iftar),
-          isFalse);
+      expect(
+        plan(Settings(), days, now).any((p) => p.channel == Channel.iftar),
+        isFalse,
+      );
       final p = plan(Settings()..ramadanOnly = false, days, now);
-      expect(p.first.title == 'Akşama 1 saat kaldı' ||
-          p.any((p) => p.title == 'Akşama 1 saat kaldı'), isTrue);
+      expect(
+        p.first.title == 'Akşama 1 saat kaldı' ||
+            p.any((p) => p.title == 'Akşama 1 saat kaldı'),
+        isTrue,
+      );
     });
 
     test('akşam vakti iki kez bildirilmez, geçmiş planlanmaz', () {
@@ -99,25 +112,43 @@ void main() {
       final p = plan(Settings(), days, at(12, 28, 8, 0));
       expect(p.any((p) => p.title == 'Bu gece: Miraç Kandili'), isTrue);
       expect(
-          planNotifications(
-                  days: days,
-                  settings: Settings(),
-                  content: dailyContent,
-                  now: at(12, 28, 8, 0),
-                  limit: 5)
-              .length,
-          5);
+        planNotifications(
+          days: days,
+          settings: Settings(),
+          content: dailyContent,
+          now: at(12, 28, 8, 0),
+          limit: 5,
+        ).length,
+        5,
+      );
+    });
+
+    test('günde 5 içerik, gündüz saatlerinde, tekrarsız', () {
+      final p = plan(Settings(), days, at(12, 28, 0, 0))
+          .where(
+            (p) =>
+                p.when.day == 29 &&
+                p.when.month == 12 &&
+                p.channel == Channel.daily,
+          )
+          .toList();
+      expect(p.length, 5);
+      expect(p.map((p) => p.body).toSet().length, 5);
+      expect(p.every((p) => p.when.hour >= 9 && p.when.hour <= 21), isTrue);
     });
 
     test('kimlikler çakışmaz', () {
       final p = plan(
-          Settings()
-            ..prayers = List.filled(6, true)
-            ..ramadanOnly = false,
-          days,
-          at(12, 23, 0, 0));
+        Settings()
+          ..prayers = List.filled(6, true)
+          ..ramadanOnly = false,
+        days,
+        at(12, 23, 0, 0),
+      );
       final ids = p
-          .map((p) => p.when.millisecondsSinceEpoch ~/ 60000 * 3 + p.channel.index)
+          .map(
+            (p) => p.when.millisecondsSinceEpoch ~/ 60000 * 3 + p.channel.index,
+          )
           .toList();
       expect(ids.toSet().length, ids.length);
       expect(ids.every((i) => i < 1 << 31), isTrue);
@@ -137,47 +168,60 @@ void main() {
   group('AppState', () {
     final kartal = index.match('İstanbul', 'Kartal')!;
     DateTime clock() => at(12, 28, 12, 0);
-    Future<AppState> make(MockClientHandler h,
-        [Map<String, Object> saved = const {}]) async {
+    Future<AppState> make(
+      MockClientHandler h, [
+      Map<String, Object> saved = const {},
+    ]) async {
       SharedPreferences.setMockInitialValues(saved);
       return AppState(
-          prefs: await SharedPreferences.getInstance(),
-          places: index,
-          api: PrayerApi(MockClient(h)),
-          clock: clock);
+        prefs: await SharedPreferences.getInstance(),
+        places: index,
+        api: PrayerApi(MockClient(h)),
+        clock: clock,
+      );
     }
 
     test('2.x sürümündeki konum taşınır', () async {
-      final s = await make((_) async => http.Response('', 500),
-          {'country': 'İstanbul', 'town': 'Kartal'});
+      final s = await make((_) async => http.Response('', 500), {
+        'country': 'İstanbul',
+        'town': 'Kartal',
+      });
       expect(s.place!.id, kartal.id);
     });
 
     test('Diyanet çökünce yedeğe geçer ve yaklaşık işaretler', () async {
       final month = aladhanJson
           .replaceAll('-02-2027', '-12-2026')
-          .replaceAllMapped(RegExp(r'"date": "(\d\d)-12-2026"'),
-              (m) => '"date": "${int.parse(m[1]!) + 20}-12-2026"');
-      final s = await make((r) async => r.url.host.contains('emushaf')
-          ? http.Response('', 503)
-          : ok(month));
+          .replaceAllMapped(
+            RegExp(r'"date": "(\d\d)-12-2026"'),
+            (m) => '"date": "${int.parse(m[1]!) + 20}-12-2026"',
+          );
+      final s = await make(
+        (r) async =>
+            r.url.host.contains('emushaf') ? http.Response('', 503) : ok(month),
+      );
       await s.setPlace(kartal);
       expect(s.today, isNotNull);
       expect(s.today!.approximate, isTrue);
     });
 
     test('internet yokken kayıtlı vakitler kalır', () async {
-      final s = await make((r) async => r.url.host.contains('emushaf')
-          ? ok(diyanetJson)
-          : http.Response('', 503));
+      final s = await make(
+        (r) async => r.url.host.contains('emushaf')
+            ? ok(diyanetJson)
+            : http.Response('', 503),
+      );
       await s.setPlace(kartal);
-      final saved = {
-        for (final k in s.prefs.getKeys()) k: s.prefs.get(k)!,
-      };
-      final again = await make((_) async => throw const SocketException('x'), saved);
+      final saved = {for (final k in s.prefs.getKeys()) k: s.prefs.get(k)!};
+      final again = await make(
+        (_) async => throw const SocketException('x'),
+        saved,
+      );
       expect(again.today!.times[aksam], '17:50');
       await expectLater(
-          again.setPlace(index.match('Ankara', null)!), throwsA(anything));
+        again.setPlace(index.match('Ankara', null)!),
+        throwsA(anything),
+      );
       expect(again.place!.id, kartal.id);
       expect(again.offline, isTrue);
     });

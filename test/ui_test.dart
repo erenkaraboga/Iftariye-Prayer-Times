@@ -11,8 +11,10 @@ import 'package:iftariye_v2/data/prayer_api.dart';
 import 'package:iftariye_v2/data/weather.dart';
 import 'package:iftariye_v2/main.dart';
 import 'package:iftariye_v2/models.dart';
+import 'package:iftariye_v2/ui/lamp_nav.dart';
 import 'package:iftariye_v2/ui/mahya_text.dart';
 import 'package:iftariye_v2/ui/settings_page.dart';
+import 'package:iftariye_v2/ui/tesbih.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,9 +34,9 @@ void main() {
       ('Figtree', 'Figtree'),
     ]) {
       final bytes = File('assets/fonts/$file.ttf').readAsBytesSync();
-      await (FontLoader(family)
-            ..addFont(Future.value(ByteData.sublistView(bytes))))
-          .load();
+      await (FontLoader(
+        family,
+      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
     }
   });
 
@@ -43,24 +45,49 @@ void main() {
     final s = AppState(
       prefs: await SharedPreferences.getInstance(),
       places: index,
-      api: PrayerApi(MockClient((r) async => http.Response.bytes(
-          utf8.encode(read(switch (r.url.host) {
-            'api.open-meteo.com' => 'test/weather_sample.json',
-            'api.aladhan.com' => 'test/aladhan_sample.json',
-            _ => 'test/diyanet_sample.json',
-          })),
-          200))),
+      api: PrayerApi(
+        MockClient(
+          (r) async => http.Response.bytes(
+            utf8.encode(
+              read(switch (r.url.host) {
+                'api.open-meteo.com' => 'test/weather_sample.json',
+                'api.aladhan.com' => 'test/aladhan_sample.json',
+                _ => 'test/diyanet_sample.json',
+              }),
+            ),
+            200,
+          ),
+        ),
+      ),
       clock: () => tz.TZDateTime(turkey, 2026, 12, 28, 16, 45),
     );
     if (withPlace) await s.setPlace(index.match('İstanbul', 'Kartal')!);
     return s;
   }
 
-  test('mahya deseni', () {
-    expect(clockText(const Duration(hours: 1, minutes: 5, seconds: 9)), '01:05:09');
-    expect(clockText(const Duration(seconds: -3)), '00:00:00');
-    expect(mahyaPattern('88:88:88').length, mahyaColumns * 7);
-    expect(mahyaPattern('01:05:09').where((b) => b).length, greaterThan(60));
+  test('geri sayım: çoksa saat, azsa dakika', () {
+    var p = countdownParts(const Duration(hours: 1, minutes: 5, seconds: 9));
+    expect([p.left, p.right, p.leftUnit], ['01', '05', 'saat']);
+    p = countdownParts(const Duration(minutes: 59, seconds: 59));
+    expect([p.left, p.right, p.leftUnit], ['59', '59', 'dakika']);
+    expect(countdownParts(const Duration(seconds: -3)).right, '00');
+  });
+
+  test('zikir kaydı saklanır', () async {
+    final s = await make(withPlace: false);
+    s.countDhikr();
+    s.countDhikr();
+    s.saveDhikr('Salavat');
+    expect(s.dhikr, 0);
+    final again = AppState(prefs: s.prefs, places: index, api: s.api);
+    expect(again.dhikrLog.single.count, 2);
+    expect(again.dhikrLog.single.name, 'Salavat');
+  });
+
+  test('tesbihte hedef kadar tane var', () {
+    for (final n in [33, 99, 100]) {
+      expect(tesbihRings(n).reduce((a, b) => a + b), n);
+    }
   });
 
   test('hava durumu okunur', () {
@@ -84,10 +111,19 @@ void main() {
       await t.pumpWidget(IftariyeApp(state: s));
       await t.pump(const Duration(milliseconds: 1200));
       await t.pump(const Duration(milliseconds: 1500));
-      expect(find.text('Akşama'), findsOneWidget);
+      expect(find.text('Akşama kalan'), findsOneWidget);
+      if (size.height > 700) {
+        // Ana ekran kaydırmadan sığar.
+        expect(find.byType(SingleChildScrollView), findsNothing);
+        expect(
+          t.getBottomLeft(find.text('Yatsı')).dy,
+          lessThan(t.getTopLeft(find.byType(LampNav)).dy + LampNav.rise),
+        );
+      }
       for (final tab in ['İmsakiye', 'Zikir', 'Kıble', 'Oruç']) {
-        await t.tap(find.descendant(
-            of: find.byType(NavigationBar), matching: find.text(tab)));
+        await t.tap(
+          find.descendant(of: find.byType(LampNav), matching: find.text(tab)),
+        );
         await t.pump(const Duration(milliseconds: 600));
         expect(t.takeException(), isNull, reason: tab);
       }
@@ -121,20 +157,25 @@ void main() {
     await t.pump();
     await t.tap(find.text('Şile'));
     for (var i = 0; i < 6; i++) {
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(s.place?.district, 'Şile');
-    expect(find.text('Akşama'), findsOneWidget);
+    expect(find.text('Akşama kalan'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 
   testWidgets('ayarlar açılır ve kaydedilir', (t) async {
     final s = (await t.runAsync(make))!;
-    await t.pumpWidget(MaterialApp(
+    await t.pumpWidget(
+      MaterialApp(
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: const [Locale('tr')],
-        home: SettingsPage(state: s)));
+        home: SettingsPage(state: s),
+      ),
+    );
     await t.tap(find.text('30 dk').first);
     await t.pump();
     expect(s.settings.iftarSoonMinutes, 30);

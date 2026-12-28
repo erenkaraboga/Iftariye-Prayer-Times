@@ -16,13 +16,21 @@ class Intro extends StatefulWidget {
 
 class _IntroState extends State<Intro> with SingleTickerProviderStateMixin {
   late final _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 2300));
+    vsync: this,
+    duration: const Duration(milliseconds: 2300),
+  );
   late final _lit = CurvedAnimation(
-      parent: _c, curve: const Interval(0, 0.52, curve: Curves.easeInOut));
+    parent: _c,
+    curve: const Interval(0, 0.52, curve: Curves.easeInOut),
+  );
   late final _name = CurvedAnimation(
-      parent: _c, curve: const Interval(0.34, 0.6, curve: Curves.easeOutCubic));
+    parent: _c,
+    curve: const Interval(0.34, 0.6, curve: Curves.easeOutCubic),
+  );
   late final _leave = CurvedAnimation(
-      parent: _c, curve: const Interval(0.72, 1, curve: Curves.easeInCubic));
+    parent: _c,
+    curve: const Interval(0.72, 1, curve: Curves.easeInCubic),
+  );
 
   @override
   void didChangeDependencies() {
@@ -48,8 +56,8 @@ class _IntroState extends State<Intro> with SingleTickerProviderStateMixin {
           if (!_c.isCompleted)
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => _c.animateTo(1,
-                  duration: const Duration(milliseconds: 250)),
+              onTap: () =>
+                  _c.animateTo(1, duration: const Duration(milliseconds: 250)),
               child: Opacity(
                 opacity: 1 - _leave.value,
                 child: ColoredBox(

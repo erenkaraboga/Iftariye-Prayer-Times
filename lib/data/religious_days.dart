@@ -17,8 +17,12 @@ class ReligiousDay {
 const religiousDays = [
   ReligiousDay('2027-01-04', 'Miraç Kandili', isNight: true),
   ReligiousDay('2027-01-22', 'Berat Kandili', isNight: true),
-  ReligiousDay('2027-02-07', 'İlk teravih',
-      isNight: true, note: 'Bu gece ilk sahura kalkılır'),
+  ReligiousDay(
+    '2027-02-07',
+    'İlk teravih',
+    isNight: true,
+    note: 'Bu gece ilk sahura kalkılır',
+  ),
   ReligiousDay('2027-02-08', 'Ramazan başlangıcı', note: 'İlk oruç'),
   ReligiousDay('2027-03-05', 'Kadir Gecesi', isNight: true),
   ReligiousDay('2027-03-08', 'Ramazan Bayramı arifesi', note: 'Son oruç'),

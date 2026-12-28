@@ -15,35 +15,42 @@ const tabular = [FontFeature.tabularFigures()];
 
 ThemeData mahyaTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF3A4BA8),
-    brightness: brightness,
-  ).copyWith(
-    primary: dark ? Mahya.bulb : const Color(0xFF2B3A8F),
-    onPrimary: dark ? Mahya.night : Colors.white,
-    secondary: dark ? const Color(0xFF6FD3CF) : const Color(0xFF0E6F70),
-    error: dark ? const Color(0xFFFF9C8C) : const Color(0xFFB3382A),
-    surface: dark ? Mahya.night : const Color(0xFFF1F4FC),
-    onSurface: dark ? const Color(0xFFEDF0FF) : Mahya.ink,
-    onSurfaceVariant: dark ? const Color(0xFFAFB8E0) : const Color(0xFF4C5684),
-    surfaceContainer: dark ? const Color(0xFF151D48) : Colors.white,
-    surfaceContainerHigh: dark ? const Color(0xFF1D2759) : Colors.white,
-    outlineVariant: dark ? const Color(0xFF2B3670) : const Color(0xFFD3DAF0),
-    secondaryContainer:
-        dark ? const Color(0xFF2B3778) : const Color(0xFFDCE3FF),
-    onSecondaryContainer: dark ? Mahya.bulb : const Color(0xFF2B3A8F),
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: const Color(0xFF3A4BA8),
+        brightness: brightness,
+      ).copyWith(
+        primary: dark ? Mahya.bulb : const Color(0xFF2B3A8F),
+        onPrimary: dark ? Mahya.night : Colors.white,
+        secondary: dark ? const Color(0xFF6FD3CF) : const Color(0xFF0E6F70),
+        error: dark ? const Color(0xFFFF9C8C) : const Color(0xFFB3382A),
+        surface: dark ? Mahya.night : const Color(0xFFF1F4FC),
+        onSurface: dark ? const Color(0xFFEDF0FF) : Mahya.ink,
+        onSurfaceVariant: dark
+            ? const Color(0xFFAFB8E0)
+            : const Color(0xFF4C5684),
+        surfaceContainer: dark ? const Color(0xFF151D48) : Colors.white,
+        surfaceContainerHigh: dark ? const Color(0xFF1D2759) : Colors.white,
+        outlineVariant: dark
+            ? const Color(0xFF2B3670)
+            : const Color(0xFFD3DAF0),
+        secondaryContainer: dark
+            ? const Color(0xFF2B3778)
+            : const Color(0xFFDCE3FF),
+        onSecondaryContainer: dark ? Mahya.bulb : const Color(0xFF2B3A8F),
+      );
   final base = ThemeData(
     colorScheme: scheme,
     fontFamily: 'Figtree',
     scaffoldBackgroundColor: scheme.surface,
   );
   TextStyle display(double size) => TextStyle(
-      fontFamily: Mahya.display,
-      fontSize: size,
-      height: 1.15,
-      fontWeight: FontWeight.w500,
-      color: scheme.onSurface);
+    fontFamily: Mahya.display,
+    fontSize: size,
+    height: 1.15,
+    fontWeight: FontWeight.w500,
+    color: scheme.onSurface,
+  );
   return base.copyWith(
     textTheme: base.textTheme.copyWith(
       displayLarge: display(68),

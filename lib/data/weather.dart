@@ -8,16 +8,16 @@ enum Sky { clear, cloudy, fog, rain, snow, storm }
 
 /// WMO hava kodları (Open-Meteo)
 (Sky, String) describeWeather(int code) => switch (code) {
-      0 => (Sky.clear, 'Açık'),
-      1 || 2 => (Sky.clear, 'Az bulutlu'),
-      3 => (Sky.cloudy, 'Bulutlu'),
-      45 || 48 => (Sky.fog, 'Sisli'),
-      >= 51 && <= 57 => (Sky.rain, 'Çisenti'),
-      >= 61 && <= 67 || >= 80 && <= 82 => (Sky.rain, 'Yağmurlu'),
-      >= 71 && <= 77 || 85 || 86 => (Sky.snow, 'Karlı'),
-      >= 95 => (Sky.storm, 'Fırtınalı'),
-      _ => (Sky.cloudy, 'Bulutlu'),
-    };
+  0 => (Sky.clear, 'Açık'),
+  1 || 2 => (Sky.clear, 'Az bulutlu'),
+  3 => (Sky.cloudy, 'Bulutlu'),
+  45 || 48 => (Sky.fog, 'Sisli'),
+  >= 51 && <= 57 => (Sky.rain, 'Çisenti'),
+  >= 61 && <= 67 || >= 80 && <= 82 => (Sky.rain, 'Yağmurlu'),
+  >= 71 && <= 77 || 85 || 86 => (Sky.snow, 'Karlı'),
+  >= 95 => (Sky.storm, 'Fırtınalı'),
+  _ => (Sky.cloudy, 'Bulutlu'),
+};
 
 class Weather {
   const Weather(this.temperature, this.code, this.hourly);

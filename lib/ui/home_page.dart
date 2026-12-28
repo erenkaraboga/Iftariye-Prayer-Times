@@ -14,12 +14,25 @@ import 'place_picker.dart';
 import 'settings_page.dart';
 import 'sky.dart';
 import 'theme.dart';
+import 'ticker_text.dart';
 
 const hijriMonths = [
-  'Muharrem', 'Safer', 'Rebiülevvel', 'Rebiülahir', 'Cemaziyelevvel',
-  'Cemaziyelahir', 'Recep', 'Şaban', 'Ramazan', 'Şevval', 'Zilkade', 'Zilhicce',
+  'Muharrem',
+  'Safer',
+  'Rebiülevvel',
+  'Rebiülahir',
+  'Cemaziyelevvel',
+  'Cemaziyelahir',
+  'Recep',
+  'Şaban',
+  'Ramazan',
+  'Şevval',
+  'Zilkade',
+  'Zilhicce',
 ];
 
+/// Her şey tek ekranda, kaydırmadan: üstte tarih ve hava, ortada geri sayım,
+/// caminin altında altı vakit. Yalnızca çok kısa ekranlarda kayar.
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.state});
 
@@ -31,9 +44,10 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage>
     with SingleTickerProviderStateMixin {
-  late final _sky =
-      AnimationController(vsync: this, duration: const Duration(seconds: 30));
-  final _scroll = ScrollController();
+  late final _sky = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 30),
+  );
   Timer? _tick;
 
   AppState get s => widget.state;
@@ -56,369 +70,447 @@ class _HomePageState extends State<HomePage>
   void dispose() {
     _tick?.cancel();
     _sky.dispose();
-    _scroll.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final now = s.now;
-    final look = SkyLook.at(s.today, now);
-    final next = nextPrayer(s.days, now);
-    final height =
-        (MediaQuery.sizeOf(context).height * 0.6).clamp(400.0, 620.0);
+    final look = SkyLook.at(s.today, s.now);
     return Theme(
       data: mahyaTheme(Brightness.dark),
-      child: ColoredBox(
-        color: look.ground,
-        child: ListView(
-          controller: _scroll,
-          padding: EdgeInsets.zero,
-          children: [
-            ClipRect(
-              child: SizedBox(
-                  height: height, child: _hero(context, look, next, height)),
-            ),
-            Material(
-              color: look.ground,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 6, 24, 40),
-                    // Ana ekran her temada koyudur; metinler de o temayı alsın.
-                    child: Builder(
-                        builder: (context) => _details(context, now, next)),
-                  ),
-                ),
-              ),
-            ),
-          ],
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.25,
+        child: Material(
+          color: look.ground,
+          child: LayoutBuilder(
+            builder: (context, box) => _layout(context, box.biggest, look),
+          ),
         ),
       ),
     );
   }
 
-  Widget _hero(
-      BuildContext context, SkyLook look, NextPrayer? next, double height) {
-    const ropeY = 0.36;
-    final width = MediaQuery.sizeOf(context).width;
-    final top = MediaQuery.paddingOf(context).top;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // Aşağı çekince gökyüzü boşluk bırakmadan, kaydırınca yavaşça iner.
-        AnimatedBuilder(
-          animation: _scroll,
-          child: RepaintBoundary(
-            child: CustomPaint(
-              painter: SkyPainter(look, _sky,
-                  ropeY: ropeY, weather: s.weather?.sky ?? Sky.clear),
-              size: Size(width, height),
-            ),
-          ),
-          builder: (context, child) => Transform.translate(
-            offset: Offset(
-                0, _scroll.hasClients ? max(0, _scroll.offset) * 0.35 : 0),
-            child: child,
-          ),
-        ),
-        Positioned(
-          top: top + 4,
-          left: 12,
-          right: 4,
-          child: Row(
-            children: [
-              Flexible(
-                child: TextButton.icon(
-                  style: TextButton.styleFrom(foregroundColor: Colors.white),
-                  onPressed: () => showPlacePicker(context, s),
-                  icon: const Icon(Icons.place_outlined, size: 20),
-                  label: Text(s.place?.label ?? 'Konum seç',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w600)),
-                ),
-              ),
-              const Spacer(),
-              IconButton(
-                tooltip: 'Ayarlar',
-                color: Colors.white,
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => SettingsPage(state: s))),
-                icon: const Icon(Icons.tune),
-              ),
-            ],
-          ),
-        ),
-        if (next != null) ...[
-          Positioned(
-            left: 48,
-            right: 48,
-            bottom: height * (1 - ropeY) + 6,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 600),
-              child: Text(
-                countdownLabel(next),
-                key: ValueKey(next.time),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontFamily: Mahya.display,
-                    fontSize: 32,
-                    height: 1.1,
-                    color: Colors.white),
-              ),
-            ),
-          ),
-          Positioned(
-            left: width * 0.045,
-            right: width * 0.045,
-            top: height * (ropeY + 0.015),
-            height: height * 0.2,
-            child: MahyaCountdown(remaining: next.time.difference(s.now)),
-          ),
-        ] else
-          Positioned(
-            left: 48,
-            right: 48,
-            top: height * 0.38,
-            child: s.loading
-                ? const Center(
-                    child: CircularProgressIndicator(color: Mahya.bulb))
-                : Column(
-                    children: [
-                      const Text('Vakitler alınamadı',
-                          style: TextStyle(color: Colors.white, fontSize: 20)),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                          onPressed: s.resume,
-                          child: const Text('Tekrar dene')),
-                    ],
-                  ),
-          ),
-      ],
-    );
-  }
-
-  Widget _details(BuildContext context, DateTime now, NextPrayer? next) {
-    final t = Theme.of(context);
+  Widget _layout(BuildContext context, Size size, SkyLook look) {
+    final pad = MediaQuery.paddingOf(context);
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    // Geniş ekranda içerik ortada toplanır, gökyüzü kenarlara uzanır.
+    final width = min(size.width, 560.0);
+    final now = s.now;
+    final next = nextPrayer(s.days, now);
     final today = s.today;
     final date = todayInTurkey(now);
-    final muted = t.colorScheme.onSurfaceVariant;
-    final upcoming =
-        religiousDays.where((r) => r.date.compareTo(dateKey(date)) >= 0);
-    final daily = contentFor(dailyContent, date);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(DateFormat('d MMMM EEEE', 'tr').format(date),
-                      style: t.textTheme.titleLarge),
-                  if (today != null)
-                    Text(
-                        '${today.hijriDay} ${hijriMonths[today.hijriMonth - 1]} ${today.hijriYear}',
-                        style: TextStyle(color: muted, fontSize: 15)),
-                ],
+
+    const header = 48.0;
+    final dateH = 50 * scale, tickerH = 46 * scale, labelH = 46 * scale;
+    final rope = width * 0.91;
+    final countH = MahyaCountdown.heightFor(rope), unitsH = 28 * scale;
+    final rowH = 64 * scale;
+    final gridH = rowH * 2 + 10;
+    final eventH = 44 * scale;
+    const minScene = 84.0;
+    final above = pad.top + header + dateH + tickerH + labelH;
+    final fixed = above + countH + unitsH + gridH + pad.bottom + 10;
+    final showEvent = fixed + eventH + minScene <= size.height;
+    final height = max(
+      size.height,
+      fixed + minScene + (showEvent ? eventH : 0),
+    );
+    final skyH = height - gridH - pad.bottom - 10 - (showEvent ? eventH : 0);
+
+    final scene = SizedBox(
+      width: size.width,
+      height: height,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: skyH,
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: SkyPainter(
+                  look,
+                  _sky,
+                  ropeY: above / skyH,
+                  arcTop: (above + countH + unitsH + 26) / skyH,
+                  rope: rope,
+                  weather: s.weather?.sky ?? Sky.clear,
+                ),
               ),
-            ),
-            if (s.weather case final w?) _WeatherNow(weather: w, today: today, now: now),
-          ],
-        ),
-        const SizedBox(height: 14),
-        if (today != null)
-          for (var i = 0; i < prayerNames.length; i++)
-            _PrayerRow(
-              name: i == aksam && today.isRamadan ? 'İftar' : prayerNames[i],
-              time: today.times[i],
-              passed: !today.at(i).isAfter(now),
-              next: next?.day.date == today.date && next?.prayer == i,
-              pulse: _sky,
-            ),
-        if (s.offline || (today?.approximate ?? false))
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              today?.approximate ?? false
-                  ? 'Diyanet verisine ulaşılamadı. Hesaplanan vakitler birkaç dakika farklı olabilir.'
-                  : 'Çevrimdışı. Kayıtlı vakitler gösteriliyor.',
-              style: TextStyle(color: muted),
             ),
           ),
-        const SizedBox(height: 34),
-        if (upcoming.isNotEmpty) ...[
-          _NextReligiousDay(day: upcoming.first, today: date),
-          const SizedBox(height: 34),
-        ],
-        Text(daily.title,
-            style: TextStyle(
-                color: t.colorScheme.primary, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
-        Text(daily.text,
-            style: t.textTheme.titleLarge
-                ?.copyWith(height: 1.4, fontWeight: FontWeight.w400)),
-        const SizedBox(height: 8),
-        Text(daily.source, style: TextStyle(color: muted)),
-      ],
-    );
-  }
-}
-
-class _WeatherNow extends StatelessWidget {
-  const _WeatherNow(
-      {required this.weather, required this.today, required this.now});
-
-  final Weather weather;
-  final PrayerDay? today;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final d = today;
-    final evening = d != null && d.at(aksam).isAfter(now)
-        ? weather.at(d.date, d.times[aksam])
-        : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Text('${weather.temperature.round()}° ${weather.label}',
-            style: t.textTheme.titleLarge),
-        if (evening != null)
-          Text('${d!.isRamadan ? 'İftarda' : 'Akşam'} ${evening.round()}°',
-              style: TextStyle(
-                  color: t.colorScheme.onSurfaceVariant, fontSize: 15)),
-      ],
-    );
-  }
-}
-
-class _PrayerRow extends StatelessWidget {
-  const _PrayerRow({
-    required this.name,
-    required this.time,
-    required this.passed,
-    required this.next,
-    required this.pulse,
-  });
-
-  final String name, time;
-  final bool passed, next;
-  final Animation<double> pulse;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    final color = next
-        ? Mahya.bulb
-        : passed
-            ? c.onSurfaceVariant
-            : c.onSurface;
-    final style = TextStyle(
-        fontSize: next ? 23 : 18,
-        fontWeight: next ? FontWeight.w700 : FontWeight.w500,
-        color: color,
-        fontFeatures: tabular);
-    return Semantics(
-      selected: next,
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: next ? 9 : 8),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 34,
-              height: 26,
-              child: CustomPaint(painter: _BulbPainter(passed, next, pulse)),
+          Positioned(
+            top: pad.top,
+            left: (size.width - width) / 2,
+            width: width,
+            bottom: pad.bottom + 10,
+            child: Column(
+              children: [
+                SizedBox(height: header, child: _header(context)),
+                SizedBox(height: dateH, child: _dateLine(date, today, now)),
+                SizedBox(height: tickerH, child: _ticker(context, date, now)),
+                if (next != null) ...[
+                  SizedBox(height: labelH, child: _label(next)),
+                  SizedBox(
+                    width: rope,
+                    height: countH,
+                    child: MahyaCountdown(remaining: next.time.difference(now)),
+                  ),
+                  SizedBox(
+                    width: rope,
+                    height: unitsH,
+                    child: _units(next.time.difference(now)),
+                  ),
+                ] else
+                  Expanded(child: _empty()),
+                const Spacer(),
+                if (today != null)
+                  SizedBox(
+                    height: gridH,
+                    child: _PrayerGrid(
+                      day: today,
+                      now: now,
+                      next: next?.day.date == today.date ? next?.prayer : null,
+                    ),
+                  ),
+                if (showEvent)
+                  SizedBox(height: eventH, child: _event(date, today)),
+              ],
             ),
-            Expanded(
-              child: AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 500),
-                style: DefaultTextStyle.of(context).style.merge(style),
-                child: Text(name),
+          ),
+        ],
+      ),
+    );
+    return height > size.height ? SingleChildScrollView(child: scene) : scene;
+  }
+
+  Widget _header(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 10, right: 6),
+    child: Row(
+      children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              onPressed: () => showPlacePicker(context, s),
+              icon: const Icon(Icons.place, size: 21),
+              label: Text(
+                s.place?.label ?? 'Konum seç',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-            Text(time, style: style),
-          ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Ayarlar',
+          color: Colors.white,
+          onPressed: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => SettingsPage(state: s))),
+          icon: const Icon(Icons.tune),
+        ),
+      ],
+    ),
+  );
+
+  Widget _dateLine(DateTime date, PrayerDay? today, DateTime now) {
+    const big = TextStyle(
+      fontSize: 18,
+      fontWeight: FontWeight.w700,
+      color: Colors.white,
+    );
+    const small = TextStyle(fontSize: 15, color: Color(0xFFE3E8FF));
+    final w = s.weather;
+    final evening = w != null && today != null && today.at(aksam).isAfter(now)
+        ? w.at(today.date, today.times[aksam])
+        : null;
+    Widget pair(CrossAxisAlignment side, String a, String? b) => Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: side,
+      children: [
+        Text(a, style: big, maxLines: 1, overflow: TextOverflow.ellipsis),
+        if (b != null)
+          Text(b, style: small, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 22),
+      child: Row(
+        children: [
+          Expanded(
+            child: pair(
+              CrossAxisAlignment.start,
+              DateFormat('d MMMM EEEE', 'tr').format(date),
+              today == null
+                  ? null
+                  : '${today.hijriDay} ${hijriMonths[today.hijriMonth - 1]} ${today.hijriYear}',
+            ),
+          ),
+          if (w != null)
+            pair(
+              CrossAxisAlignment.end,
+              '${w.temperature.round()}° ${w.label}',
+              evening == null
+                  ? null
+                  : '${today!.isRamadan ? 'İftarda' : 'Akşam'} ${evening.round()}°',
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ticker(BuildContext context, DateTime date, DateTime now) {
+    final t = now.toUtc().add(const Duration(hours: 3));
+    final c = currentContent(
+      dailyContent,
+      date,
+      t.hour * 60 + t.minute,
+      s.settings.dailyCount,
+    );
+    return Semantics(
+      button: true,
+      hint: 'Büyük yazıyla aç',
+      child: InkWell(
+        onTap: () => showContent(context, c),
+        child: ColoredBox(
+          color: const Color(0x4D0A0F30),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TickerText(
+              text: '${c.text}  (${c.source})',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w500,
+                color: Mahya.bulbCore,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _label(NextPrayer next) => Align(
+    alignment: Alignment.bottomCenter,
+    child: AnimatedSwitcher(
+      duration: const Duration(milliseconds: 600),
+      child: FittedBox(
+        key: ValueKey(next.time),
+        child: Text(
+          '${countdownLabel(next)} kalan',
+          style: const TextStyle(
+            fontFamily: Mahya.display,
+            fontSize: 31,
+            height: 1.15,
+            fontWeight: FontWeight.w500,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _units(Duration left) {
+    final p = countdownParts(left);
+    Widget unit(String text) => Expanded(
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
+        ),
+      ),
+    );
+    return ExcludeSemantics(
+      child: Row(children: [unit(p.leftUnit), unit(p.rightUnit)]),
+    );
+  }
+
+  Widget _event(DateTime date, PrayerDay? today) {
+    final upcoming = religiousDays.where(
+      (r) => r.date.compareTo(dateKey(date)) >= 0,
+    );
+    final String text;
+    if (today?.approximate ?? false) {
+      text = 'Hesaplanan vakitler, birkaç dakika farklı olabilir';
+    } else if (s.offline) {
+      text = 'İnternet yok, kayıtlı vakitler gösteriliyor';
+    } else if (upcoming.isEmpty) {
+      return const SizedBox.shrink();
+    } else {
+      final r = upcoming.first;
+      final left = daysBetween(date, r.day);
+      text = left == 0
+          ? '${r.isNight ? 'Bu gece' : 'Bugün'} ${r.name}'
+          : '${r.name} $left gün sonra';
+    }
+    return Center(
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFF8BE0DC),
+        ),
+      ),
+    );
+  }
+
+  Widget _empty() => Center(
+    child: s.loading
+        ? const CircularProgressIndicator(color: Mahya.bulb)
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Vakitler alınamadı',
+                style: TextStyle(color: Colors.white, fontSize: 20),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: s.resume,
+                child: const Text('Tekrar dene'),
+              ),
+            ],
+          ),
+  );
+}
+
+/// Altı vakit, iki sıra. Sıradaki vakit yanan bir lamba gibi dolu.
+class _PrayerGrid extends StatelessWidget {
+  const _PrayerGrid({required this.day, required this.now, required this.next});
+
+  final PrayerDay day;
+  final DateTime now;
+  final int? next;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    child: Column(
+      children: [
+        for (final row in const [
+          [0, 1, 2],
+          [3, 4, 5],
+        ])
+          Expanded(child: Row(children: [for (final i in row) _cell(i)])),
+      ],
+    ),
+  );
+
+  Widget _cell(int i) {
+    final on = i == next;
+    final passed = !day.at(i).isAfter(now);
+    final color = on
+        ? Mahya.night
+        : passed
+        ? const Color(0xFFA9B3DC)
+        : Colors.white;
+    return Expanded(
+      child: Semantics(
+        selected: on,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 500),
+          margin: const EdgeInsets.all(3),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? Mahya.bulb : Colors.transparent,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: Mahya.bulb.withValues(alpha: on ? 0.45 : 0),
+                blurRadius: 18,
+              ),
+            ],
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  i == aksam && day.isRamadan ? 'İftar' : prayerNames[i],
+                  style: TextStyle(
+                    fontSize: 16,
+                    height: 1.15,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+                Text(
+                  day.times[i],
+                  style: TextStyle(
+                    fontSize: 25,
+                    height: 1.15,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: tabular,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Geçen vakitlerin ışığı yanık, sıradakinin ışığı nefes alır.
-class _BulbPainter extends CustomPainter {
-  _BulbPainter(this.passed, this.next, this.t) : super(repaint: next ? t : null);
-
-  final bool passed, next;
-  final Animation<double> t;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = Offset(7, size.height / 2);
-    if (next) {
-      final p = 0.5 + 0.5 * sin(t.value * 2 * pi * 15);
-      canvas.drawCircle(c, 9 + 5 * p,
-          Paint()..color = Mahya.bulb.withValues(alpha: 0.28 - 0.14 * p));
-      canvas.drawCircle(c, 5.5, Paint()..color = Mahya.bulbCore);
-    } else if (passed) {
-      canvas.drawCircle(
-          c, 4, Paint()..color = Mahya.bulb.withValues(alpha: 0.65));
-    } else {
-      canvas.drawCircle(
-          c,
-          3.8,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.4
-            ..color = Colors.white.withValues(alpha: 0.5));
-    }
-  }
-
-  @override
-  bool shouldRepaint(_BulbPainter old) =>
-      old.passed != passed || old.next != next;
+/// Akan yazının tamamı, büyük puntoyla.
+void showContent(BuildContext context, DailyContent c) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    backgroundColor: const Color(0xFF1A2354),
+    builder: (context) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(28, 4, 28, 40),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              c.title,
+              style: const TextStyle(
+                color: Mahya.bulb,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              c.text,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 25,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              c.source,
+              style: const TextStyle(color: Color(0xFFC3CBEE), fontSize: 17),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
-class _NextReligiousDay extends StatelessWidget {
-  const _NextReligiousDay({required this.day, required this.today});
-
-  final ReligiousDay day;
-  final DateTime today;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final left = daysBetween(today, day.day);
-    return Row(
-      children: [
-        Text(
-          left == 0 ? (day.isNight ? 'Bu gece' : 'Bugün') : '$left',
-          style: t.textTheme.headlineLarge
-              ?.copyWith(color: const Color(0xFF6FD3CF), fontSize: left == 0 ? 26 : 44),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(left == 0 ? day.name : 'gün sonra ${day.name}',
-                  style: const TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w600)),
-              Text(DateFormat('d MMMM EEEE', 'tr').format(day.day),
-                  style: TextStyle(color: t.colorScheme.onSurfaceVariant)),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-int daysBetween(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day)
-    .difference(DateTime.utc(a.year, a.month, a.day))
-    .inDays;
+int daysBetween(DateTime a, DateTime b) => DateTime.utc(
+  b.year,
+  b.month,
+  b.day,
+).difference(DateTime.utc(a.year, a.month, a.day)).inDays;

@@ -1,9 +1,10 @@
-import 'dart:math';
-
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../models.dart';
+import 'tesbih.dart';
 import 'theme.dart';
 
 class DhikrPage extends StatelessWidget {
@@ -11,8 +12,33 @@ class DhikrPage extends StatelessWidget {
 
   final AppState state;
 
-  void _count() =>
-      state.countDhikr() ? HapticFeedback.heavyImpact() : HapticFeedback.lightImpact();
+  void _count() => state.countDhikr()
+      ? HapticFeedback.heavyImpact()
+      : HapticFeedback.lightImpact();
+
+  Future<void> _save(BuildContext context) async {
+    final name = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => _SaveSheet(count: state.dhikr),
+    );
+    if (name == null) return;
+    state.saveDhikr(name);
+    HapticFeedback.mediumImpact();
+  }
+
+  void _showLog(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (_) => ListenableBuilder(
+      listenable: state,
+      builder: (context, _) => _LogSheet(state: state),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -36,63 +62,78 @@ class DhikrPage extends StatelessWidget {
           const SizedBox(width: 8),
         ],
       ),
-      body: Column(
-        children: [
-          SegmentedButton<int>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: 33, label: Text('33')),
-              ButtonSegment(value: 99, label: Text('99')),
-              ButtonSegment(value: 100, label: Text('100')),
-            ],
-            selected: {target},
-            onSelectionChanged: (v) => state.setDhikrTarget(v.first),
-          ),
-          Expanded(
-            child: Semantics(
-              button: true,
-              label: 'Say. $n',
-              excludeSemantics: true,
-              onTap: _count,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (_) => _count(),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: AspectRatio(
-                      aspectRatio: 1,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(end: n.toDouble()),
-                        duration: reduceMotion(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 320),
-                        curve: Curves.easeOutBack,
-                        builder: (context, turn, child) => CustomPaint(
-                          painter: _BeadsPainter(
-                            turn: turn,
-                            lit: (inRound / target * 33).ceil(),
-                            thread: c.outlineVariant,
-                            bead: t.brightness == Brightness.dark
-                                ? const Color(0xFF3B488F)
-                                : const Color(0xFFB4C0EA),
-                          ),
-                          child: child,
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: 33, label: Text('33')),
+                ButtonSegment(value: 99, label: Text('99')),
+                ButtonSegment(value: 100, label: Text('100')),
+              ],
+              selected: {target},
+              onSelectionChanged: (v) => state.setDhikrTarget(v.first),
+            ),
+            Expanded(
+              child: Semantics(
+                button: true,
+                label: 'Say. $n',
+                excludeSemantics: true,
+                onTap: _count,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (_) => _count(),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
                         ),
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text('$inRound',
-                                  style: t.textTheme.displayLarge
-                                      ?.copyWith(fontSize: 88)),
-                              Text(
-                                'Toplam $n, ${n ~/ target} tur',
-                                style: TextStyle(
-                                    color: c.onSurfaceVariant,
-                                    fontFeatures: tabular),
-                              ),
-                            ],
+                        child: AspectRatio(
+                          aspectRatio: 1 / 1.16,
+                          child: LayoutBuilder(
+                            builder: (context, box) => Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: Tesbih(count: inRound, target: target),
+                                ),
+                                Positioned(
+                                  top: box.maxWidth * 0.36,
+                                  left: box.maxWidth * 0.32,
+                                  width: box.maxWidth * 0.36,
+                                  height: box.maxWidth * 0.28,
+                                  child: FittedBox(
+                                    child: Column(
+                                      children: [
+                                        Text(
+                                          '$inRound',
+                                          style: t.textTheme.displayLarge
+                                              ?.copyWith(
+                                                fontSize: 84,
+                                                height: 1,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                        Text(
+                                          n > target
+                                              ? 'Toplam $n'
+                                              : '$target tane',
+                                          style: TextStyle(
+                                            fontSize: 21,
+                                            color: c.onSurfaceVariant,
+                                            fontFeatures: tabular,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -101,66 +142,197 @@ class DhikrPage extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 28),
-            child: Text('Saymak için dokunun',
-                style: TextStyle(color: c.onSurfaceVariant)),
-          ),
-        ],
+            Text(
+              'Saymak için tesbihe dokunun',
+              style: TextStyle(color: c.onSurfaceVariant, fontSize: 15),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                      ),
+                      onPressed: () => _showLog(context),
+                      icon: const Icon(Icons.history),
+                      label: Text('Kayıtlar (${state.dhikrLog.length})'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                      ),
+                      onPressed: n == 0 ? null : () => _save(context),
+                      icon: const Icon(Icons.check),
+                      label: const Text('Bitir, kaydet'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// 33'lük tesbih. Her sayışta bir tane alttan geçer ve yanar.
-class _BeadsPainter extends CustomPainter {
-  _BeadsPainter({
-    required this.turn,
-    required this.lit,
-    required this.thread,
-    required this.bead,
-  });
+class _SaveSheet extends StatefulWidget {
+  const _SaveSheet({required this.count});
 
-  final double turn;
-  final int lit;
-  final Color thread, bead;
+  final int count;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    const count = 33;
-    final c = size.center(Offset.zero);
-    final radius = size.shortestSide * 0.4;
-    final r = radius * pi / count * 0.86;
-    canvas.drawCircle(
-        c,
-        radius,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = thread);
-    for (var i = 0; i < count; i++) {
-      final a = pi / 2 + (turn - i - 1) * 2 * pi / count;
-      final p = c + Offset(cos(a), sin(a)) * radius;
-      final on = i < lit;
-      if (on) {
-        canvas.drawCircle(
-            p, r * 1.75, Paint()..color = Mahya.bulb.withValues(alpha: 0.22));
-      }
-      canvas.drawCircle(
-          p,
-          r,
-          Paint()
-            ..shader = RadialGradient(
-              center: const Alignment(-0.35, -0.45),
-              colors: on
-                  ? const [Mahya.bulbCore, Color(0xFFE9A63A)]
-                  : [Color.lerp(bead, Colors.white, 0.35)!, bead],
-            ).createShader(Rect.fromCircle(center: p, radius: r)));
-    }
+  State<_SaveSheet> createState() => _SaveSheetState();
+}
+
+class _SaveSheetState extends State<_SaveSheet> {
+  static const _names = [
+    'Sübhânallah',
+    'Elhamdülillâh',
+    'Allâhu ekber',
+    'Lâ ilâhe illallâh',
+    'Estağfirullah',
+    'Salavat',
+  ];
+  final _custom = TextEditingController();
+
+  @override
+  void dispose() {
+    _custom.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _custom.text.trim();
+    if (name.isNotEmpty) Navigator.pop(context, name);
   }
 
   @override
-  bool shouldRepaint(_BeadsPainter old) =>
-      old.turn != turn || old.lit != lit || old.bead != bead;
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: EdgeInsets.fromLTRB(
+      24,
+      0,
+      24,
+      28 + MediaQuery.viewInsetsOf(context).bottom,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${widget.count} kez ne çektiniz?',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final name in _names)
+              ActionChip(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 10,
+                ),
+                label: Text(name, style: const TextStyle(fontSize: 17)),
+                onPressed: () => Navigator.pop(context, name),
+              ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        TextField(
+          controller: _custom,
+          textCapitalization: TextCapitalization.sentences,
+          maxLength: 40,
+          onSubmitted: (_) => _submit(),
+          decoration: InputDecoration(
+            labelText: 'Başka bir zikir yazın',
+            counterText: '',
+            border: const OutlineInputBorder(),
+            suffixIcon: IconButton(
+              tooltip: 'Kaydet',
+              onPressed: _submit,
+              icon: const Icon(Icons.check),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _LogSheet extends StatelessWidget {
+  const _LogSheet({required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context), c = t.colorScheme;
+    final log = state.dhikrLog;
+    final today = log
+        .where((r) => dateKey(r.at) == dateKey(state.now))
+        .fold(0, (sum, r) => sum + r.count);
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.75,
+      ),
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(24, 0, 12, 32),
+        children: [
+          Text('Zikir kayıtları', style: t.textTheme.headlineMedium),
+          const SizedBox(height: 4),
+          Text(
+            log.isEmpty
+                ? 'Henüz kayıt yok. Zikriniz bitince "Bitir, kaydet"e dokunun.'
+                : 'Bugün toplam $today',
+            style: TextStyle(color: c.onSurfaceVariant, fontSize: 16),
+          ),
+          const SizedBox(height: 10),
+          for (final r in log)
+            Row(
+              children: [
+                SizedBox(
+                  width: 74,
+                  child: Text(
+                    '${r.count}',
+                    style: t.textTheme.headlineMedium?.copyWith(
+                      color: c.primary,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.name,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        DateFormat('d MMMM, HH:mm', 'tr').format(r.at),
+                        style: TextStyle(color: c.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Kaydı sil',
+                  onPressed: () => state.deleteDhikr(r),
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 }

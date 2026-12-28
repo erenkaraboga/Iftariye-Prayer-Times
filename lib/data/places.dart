@@ -5,8 +5,20 @@ import '../models.dart';
 /// Karşılaştırma için: Türkçe harfleri sadeleştirir, boşluk ve işaretleri atar.
 String normalize(String s) {
   const map = {
-    'İ': 'i', 'I': 'i', 'ı': 'i', 'Ş': 's', 'ş': 's', 'Ğ': 'g', 'ğ': 'g',
-    'Ü': 'u', 'ü': 'u', 'Ö': 'o', 'ö': 'o', 'Ç': 'c', 'ç': 'c', 'â': 'a',
+    'İ': 'i',
+    'I': 'i',
+    'ı': 'i',
+    'Ş': 's',
+    'ş': 's',
+    'Ğ': 'g',
+    'ğ': 'g',
+    'Ü': 'u',
+    'ü': 'u',
+    'Ö': 'o',
+    'ö': 'o',
+    'Ç': 'c',
+    'ç': 'c',
+    'â': 'a',
   };
   return s
       .split('')
@@ -53,9 +65,7 @@ class PlaceIndex {
       return d.contains(q) || v.contains(q) ? 3 : 4;
     }
 
-    return [
-      for (var r = 0; r < 4; r++) ...all.where((p) => rank(p) == r),
-    ];
+    return [for (var r = 0; r < 4; r++) ...all.where((p) => rank(p) == r)];
   }
 
   /// İlçe listede yoksa (Diyanet merkez ilçeleri il adıyla yayımlar) il merkezi.
@@ -66,8 +76,10 @@ class PlaceIndex {
     if (inProvince.isEmpty) return null;
     return inProvince.firstWhere(
       (p) => normalize(p.district) == d,
-      orElse: () => inProvince.firstWhere((p) => p.isCentre,
-          orElse: () => inProvince.first),
+      orElse: () => inProvince.firstWhere(
+        (p) => p.isCentre,
+        orElse: () => inProvince.first,
+      ),
     );
   }
 }

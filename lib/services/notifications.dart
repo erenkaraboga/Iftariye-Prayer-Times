@@ -13,9 +13,10 @@ class Notifications {
   /// iOS en fazla 64, Android 500 bekleyen kayda izin verir.
   static int get limit => Platform.isIOS ? 60 : 400;
 
-  AndroidFlutterLocalNotificationsPlugin? get _android =>
-      _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
 
   /// Bildirimler kurulamazsa uygulama yine açılır.
   Future<void> init() async {
@@ -39,7 +40,8 @@ class Notifications {
     if (Platform.isIOS) {
       return await _plugin
               .resolvePlatformSpecificImplementation<
-                  IOSFlutterLocalNotificationsPlugin>()
+                IOSFlutterLocalNotificationsPlugin
+              >()
               ?.requestPermissions(alert: true, sound: true) ??
           false;
     }
@@ -70,14 +72,14 @@ class Notifications {
         : AndroidScheduleMode.inexactAllowWhileIdle;
     for (final p in plan) {
       Future<void> schedule() => _plugin.zonedSchedule(
-            // Dakika + tür; her bildirim için sabit ve benzersiz.
-            id: p.when.millisecondsSinceEpoch ~/ 60000 * 3 + p.channel.index,
-            title: p.title,
-            body: p.body,
-            scheduledDate: p.when,
-            notificationDetails: _details(p),
-            androidScheduleMode: mode,
-          );
+        // Dakika + tür; her bildirim için sabit ve benzersiz.
+        id: p.when.millisecondsSinceEpoch ~/ 60000 * 3 + p.channel.index,
+        title: p.title,
+        body: p.body,
+        scheduledDate: p.when,
+        notificationDetails: _details(p),
+        androidScheduleMode: mode,
+      );
       try {
         await schedule();
       } on PlatformException {

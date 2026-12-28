@@ -50,9 +50,12 @@ class _QiblaPageState extends State<QiblaPage> {
 
   void _listen() {
     final p = widget.state.place!;
-    _sub = headings(p.lat, p.lon).listen(_onHeading, onError: (_) {
-      if (mounted) setState(() => _missing = true);
-    });
+    _sub = headings(p.lat, p.lon).listen(
+      _onHeading,
+      onError: (_) {
+        if (mounted) setState(() => _missing = true);
+      },
+    );
   }
 
   void _onHeading(double value) {
@@ -85,52 +88,55 @@ class _QiblaPageState extends State<QiblaPage> {
     final message = _missing
         ? 'Bu cihazda pusula sensörü yok'
         : diff == null
-            ? 'Pusula bekleniyor'
-            : _aligned
-                ? 'Kıbleye dönüksünüz'
-                : '${diff.abs().round()}° ${diff > 0 ? 'sağa' : 'sola'} dönün';
+        ? 'Pusula bekleniyor'
+        : _aligned
+        ? 'Kıbleye dönüksünüz'
+        : '${diff.abs().round()}° ${diff > 0 ? 'sağa' : 'sola'} dönün';
     return Scaffold(
       appBar: AppBar(title: const Text('Kıble')),
-      body: Column(
-        children: [
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(end: _aligned ? 1 : 0),
-                    duration: const Duration(milliseconds: 500),
-                    builder: (context, glow, _) => CustomPaint(
-                      painter: _DialPainter(
-                        heading: h ?? 0,
-                        bearing: _bearing,
-                        glow: glow,
-                        ink: c.onSurface,
-                        muted: c.outlineVariant,
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(end: _aligned ? 1 : 0),
+                      duration: const Duration(milliseconds: 500),
+                      builder: (context, glow, _) => CustomPaint(
+                        painter: _DialPainter(
+                          heading: h ?? 0,
+                          bearing: _bearing,
+                          glow: glow,
+                          ink: c.onSurface,
+                          muted: c.outlineVariant,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          Semantics(
-            liveRegion: _aligned,
-            child: Text(message, style: t.textTheme.headlineMedium),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
-            child: Text(
-              'Kuzeyden ${_bearing.round()}°, ${widget.state.place!.label}. '
-              'Telefonu yere paralel tutun, metal eşyalardan uzak durun.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: c.onSurfaceVariant, height: 1.4),
+            Semantics(
+              liveRegion: _aligned,
+              child: Text(message, style: t.textTheme.headlineMedium),
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
+              child: Text(
+                'Kuzeyden ${_bearing.round()}°, ${widget.state.place!.label}. '
+                'Telefonu yere paralel tutun, metal eşyalardan uzak durun.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.onSurfaceVariant, height: 1.4),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -158,13 +164,16 @@ class _DialPainter extends CustomPainter {
 
     if (glow > 0) {
       canvas.drawCircle(
-          c,
-          r * 1.3,
-          Paint()
-            ..shader = RadialGradient(colors: [
+        c,
+        r * 1.3,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
               Mahya.bulb.withValues(alpha: 0.42 * glow),
               Mahya.bulb.withValues(alpha: 0),
-            ]).createShader(Rect.fromCircle(center: c, radius: r * 1.3)));
+            ],
+          ).createShader(Rect.fromCircle(center: c, radius: r * 1.3)),
+      );
     }
     // 72 ışıklık halka; hizalanınca kıbleden iki yana doğru yanar.
     final target = bearing - heading;
@@ -175,55 +184,77 @@ class _DialPainter extends CustomPainter {
       final p = at(a, r);
       final dot = i % 18 == 0 ? 4.5 : 2.6;
       if (on > 0) {
-        canvas.drawCircle(p, dot * 2.6,
-            Paint()..color = Mahya.bulb.withValues(alpha: 0.3 * on));
+        canvas.drawCircle(
+          p,
+          dot * 2.6,
+          Paint()..color = Mahya.bulb.withValues(alpha: 0.3 * on),
+        );
       }
-      canvas.drawCircle(p, dot,
-          Paint()..color = Color.lerp(muted, const Color(0xFFF0B03C), on)!);
+      canvas.drawCircle(
+        p,
+        dot,
+        Paint()..color = Color.lerp(muted, const Color(0xFFF0B03C), on)!,
+      );
     }
     for (final (deg, label) in [(0, 'K'), (90, 'D'), (180, 'G'), (270, 'B')]) {
       final tp = TextPainter(
         text: TextSpan(
-            text: label,
-            style: TextStyle(
-                fontFamily: Mahya.display,
-                fontSize: 22,
-                color: deg == 0 ? Mahya.coral : ink)),
+          text: label,
+          style: TextStyle(
+            fontFamily: Mahya.display,
+            fontSize: 22,
+            color: deg == 0 ? Mahya.coral : ink,
+          ),
+        ),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(
-          canvas, at(deg - heading, r * 0.82) - tp.size.center(Offset.zero));
+        canvas,
+        at(deg - heading, r * 0.82) - tp.size.center(Offset.zero),
+      );
     }
     // Telefonun baktığı yön
     canvas.drawPath(
-        Path()
-          ..moveTo(c.dx, c.dy - r * 1.2)
-          ..lineTo(c.dx - 9, c.dy - r * 1.2 - 15)
-          ..lineTo(c.dx + 9, c.dy - r * 1.2 - 15)
-          ..close(),
-        Paint()..color = ink);
+      Path()
+        ..moveTo(c.dx, c.dy - r * 1.2)
+        ..lineTo(c.dx - 9, c.dy - r * 1.2 - 15)
+        ..lineTo(c.dx + 9, c.dy - r * 1.2 - 15)
+        ..close(),
+      Paint()..color = ink,
+    );
     // Kâbe'ye uzanan çizgi
     canvas.drawLine(
-        c,
-        at(target, r * 0.5),
-        Paint()
-          ..strokeWidth = 3
-          ..strokeCap = StrokeCap.round
-          ..color = Color.lerp(Mahya.turquoise, const Color(0xFFF0B03C), glow)!);
+      c,
+      at(target, r * 0.5),
+      Paint()
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..color = Color.lerp(Mahya.turquoise, const Color(0xFFF0B03C), glow)!,
+    );
     canvas.drawCircle(c, 5, Paint()..color = ink);
     canvas
       ..save()
       ..translate(at(target, r * 0.62).dx, at(target, r * 0.62).dy)
       ..rotate(target * rad);
     final k = r * 0.13;
-    final box = Rect.fromCenter(center: Offset.zero, width: k * 2, height: k * 2);
+    final box = Rect.fromCenter(
+      center: Offset.zero,
+      width: k * 2,
+      height: k * 2,
+    );
     canvas
-      ..drawRRect(RRect.fromRectAndRadius(box.inflate(1.5), const Radius.circular(4)),
-          Paint()..color = const Color(0xFFB98A2E))
-      ..drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(3)),
-          Paint()..color = const Color(0xFF14151F))
-      ..drawRect(Rect.fromLTWH(-k, -k * 0.5, k * 2, k * 0.3),
-          Paint()..color = Mahya.bulb)
+      ..drawRRect(
+        RRect.fromRectAndRadius(box.inflate(1.5), const Radius.circular(4)),
+        Paint()..color = const Color(0xFFB98A2E),
+      )
+      ..drawRRect(
+        RRect.fromRectAndRadius(box, const Radius.circular(3)),
+        Paint()..color = const Color(0xFF14151F),
+      )
+      ..drawRect(
+        Rect.fromLTWH(-k, -k * 0.5, k * 2, k * 0.3),
+        Paint()..color = Mahya.bulb,
+      )
       ..restore();
   }
 

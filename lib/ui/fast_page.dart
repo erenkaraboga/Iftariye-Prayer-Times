@@ -41,7 +41,12 @@ class _FastPageState extends State<FastPage> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              0,
+              20,
+              28 + MediaQuery.paddingOf(context).bottom,
+            ),
             children: [
               if (first != null && last != null) ...[
                 Text(
@@ -54,34 +59,40 @@ class _FastPageState extends State<FastPage> {
                   height: 78,
                   child: CustomPaint(
                     size: Size.infinite,
-                    painter: _StringPainter(
-                      [
-                        for (var i = 0; i <= daysBetween(first, last); i++)
-                          s.fasts[dateKey(
-                              DateTime(first.year, first.month, first.day + i))],
-                      ],
-                      c.outlineVariant,
-                    ),
+                    painter: _StringPainter([
+                      for (var i = 0; i <= daysBetween(first, last); i++)
+                        s.fasts[dateKey(
+                          DateTime(first.year, first.month, first.day + i),
+                        )],
+                    ], c.outlineVariant),
                   ),
                 ),
               ],
               Row(
                 children: [
                   Expanded(
-                    child: Text(DateFormat('MMMM y', 'tr').format(_month),
-                        style: t.textTheme.titleLarge),
+                    child: Text(
+                      DateFormat('MMMM y', 'tr').format(_month),
+                      style: t.textTheme.titleLarge,
+                    ),
                   ),
                   IconButton(
                     tooltip: 'Önceki ay',
-                    onPressed: () => setState(() =>
-                        _month = DateTime(_month.year, _month.month - 1)),
+                    onPressed: () => setState(
+                      () => _month = DateTime(_month.year, _month.month - 1),
+                    ),
                     icon: const Icon(Icons.chevron_left),
                   ),
                   IconButton(
                     tooltip: 'Sonraki ay',
-                    onPressed: _month.isBefore(DateTime(today.year, today.month))
-                        ? () => setState(() =>
-                            _month = DateTime(_month.year, _month.month + 1))
+                    onPressed:
+                        _month.isBefore(DateTime(today.year, today.month))
+                        ? () => setState(
+                            () => _month = DateTime(
+                              _month.year,
+                              _month.month + 1,
+                            ),
+                          )
                         : null,
                     icon: const Icon(Icons.chevron_right),
                   ),
@@ -89,14 +100,18 @@ class _FastPageState extends State<FastPage> {
               ),
               const SizedBox(height: 4),
               GridView.count(
+                padding: EdgeInsets.zero,
                 crossAxisCount: 7,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
                   for (final d in ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'])
                     Center(
-                        child: Text(d,
-                            style: TextStyle(color: c.onSurfaceVariant))),
+                      child: Text(
+                        d,
+                        style: TextStyle(color: c.onSurfaceVariant),
+                      ),
+                    ),
                   for (var i = 0; i < blanks; i++) const SizedBox.shrink(),
                   for (var d = 1; d <= length; d++)
                     _DayCell(
@@ -107,8 +122,10 @@ class _FastPageState extends State<FastPage> {
                 ],
               ),
               const SizedBox(height: 8),
-              Text('Güne dokunun: bir kez tuttum, iki kez kazaya kaldı.',
-                  style: TextStyle(color: c.onSurfaceVariant)),
+              Text(
+                'Güne dokunun: bir kez tuttum, iki kez kazaya kaldı.',
+                style: TextStyle(color: c.onSurfaceVariant),
+              ),
               const SizedBox(height: 22),
               Row(
                 children: [
@@ -145,22 +162,26 @@ class _Total extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Text('$count',
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineLarge
-                  ?.copyWith(color: color)),
-          const SizedBox(width: 8),
-          Text(label),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    children: [
+      Text(
+        '$count',
+        style: Theme.of(context).textTheme.headlineLarge
+            ?.copyWith(color: color),
+      ),
+      const SizedBox(width: 8),
+      Text(label),
+    ],
+  );
 }
 
 class _DayCell extends StatelessWidget {
-  const _DayCell({required this.date, required this.today, required this.state});
+  const _DayCell({
+    required this.date,
+    required this.today,
+    required this.state,
+  });
 
   final DateTime date, today;
   final AppState state;
@@ -204,15 +225,18 @@ class _DayCell extends StatelessWidget {
                 null => Colors.transparent,
               },
               border: Border.all(
-                  color: date == today && mark == null
-                      ? c.primary
-                      : Colors.transparent,
-                  width: 1.5),
+                color: date == today && mark == null
+                    ? c.primary
+                    : Colors.transparent,
+                width: 1.5,
+              ),
               boxShadow: [
                 BoxShadow(
-                    color: Mahya.bulb
-                        .withValues(alpha: mark == Fast.kept ? 0.55 : 0),
-                    blurRadius: 14),
+                  color: Mahya.bulb.withValues(
+                    alpha: mark == Fast.kept ? 0.55 : 0,
+                  ),
+                  blurRadius: 14,
+                ),
               ],
             ),
             child: Text(
@@ -222,8 +246,8 @@ class _DayCell extends StatelessWidget {
                 color: mark != null
                     ? Mahya.night
                     : future
-                        ? c.onSurfaceVariant.withValues(alpha: 0.5)
-                        : c.onSurface,
+                    ? c.onSurfaceVariant.withValues(alpha: 0.5)
+                    : c.onSurface,
               ),
             ),
           ),
@@ -249,11 +273,12 @@ class _StringPainter extends CustomPainter {
       rope.lineTo(x, y(x));
     }
     canvas.drawPath(
-        rope,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2
-          ..color = off);
+      rope,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = off,
+    );
     for (var i = 0; i < days.length; i++) {
       final x = size.width * (i + 0.5) / days.length;
       final p = Offset(x, y(x) + 6);

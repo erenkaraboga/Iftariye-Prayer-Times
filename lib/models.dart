@@ -39,15 +39,21 @@ class PrayerDay {
     final d = day;
     final hm = times[prayer].split(':');
     return tz.TZDateTime(
-        turkey, d.year, d.month, d.day, int.parse(hm[0]), int.parse(hm[1]));
+      turkey,
+      d.year,
+      d.month,
+      d.day,
+      int.parse(hm[0]),
+      int.parse(hm[1]),
+    );
   }
 
   Map<String, dynamic> toJson() => {
-        'd': date,
-        't': times,
-        'h': [hijriDay, hijriMonth, hijriYear],
-        'a': approximate,
-      };
+    'd': date,
+    't': times,
+    'h': [hijriDay, hijriMonth, hijriYear],
+    'a': approximate,
+  };
 
   factory PrayerDay.fromJson(Map<String, dynamic> j) {
     final h = (j['h'] as List).cast<int>();
@@ -76,13 +82,13 @@ NextPrayer? nextPrayer(List<PrayerDay> days, DateTime now) {
 }
 
 String countdownLabel(NextPrayer n) => switch (n.prayer) {
-      0 => n.day.isRamadan ? 'Sahurun bitmesine' : 'İmsaka',
-      1 => 'Güneşe',
-      2 => 'Öğleye',
-      3 => 'İkindiye',
-      4 => n.day.isRamadan ? 'İftara' : 'Akşama',
-      _ => 'Yatsıya',
-    };
+  0 => n.day.isRamadan ? 'Sahurun bitmesine' : 'İmsaka',
+  1 => 'Güneşe',
+  2 => 'Öğleye',
+  3 => 'İkindiye',
+  4 => n.day.isRamadan ? 'İftara' : 'Akşama',
+  _ => 'Yatsıya',
+};
 
 class Place {
   const Place({
@@ -103,24 +109,24 @@ class Place {
   bool get isCentre => province == district;
   String get label => isCentre ? province : '$district, $province';
 
-  Place withPosition(double lat, double lon) => Place(
-      id: id, province: province, district: district, lat: lat, lon: lon);
+  Place withPosition(double lat, double lon) =>
+      Place(id: id, province: province, district: district, lat: lat, lon: lon);
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'province': province,
-        'district': district,
-        'lat': lat,
-        'lon': lon,
-      };
+    'id': id,
+    'province': province,
+    'district': district,
+    'lat': lat,
+    'lon': lon,
+  };
 
   factory Place.fromJson(Map<String, dynamic> j) => Place(
-        id: j['id'] as String,
-        province: j['province'] as String,
-        district: j['district'] as String,
-        lat: (j['lat'] as num).toDouble(),
-        lon: (j['lon'] as num).toDouble(),
-      );
+    id: j['id'] as String,
+    province: j['province'] as String,
+    district: j['district'] as String,
+    lat: (j['lat'] as num).toDouble(),
+    lon: (j['lon'] as num).toDouble(),
+  );
 }
 
 class Settings {
@@ -134,29 +140,29 @@ class Settings {
 
   /// İftar ve sahur bildirimleri yalnızca Ramazan'da gelsin.
   bool ramadanOnly = true;
-  List<bool> prayers = List.filled(6, false);
+  List<bool> prayers = List.filled(6, true);
   bool daily = true;
 
-  /// Günün içeriği bildirimi, gün içindeki dakika olarak
-  int dailyMinute = 12 * 60;
+  /// Günde kaç ayet, hadis veya dua
+  int dailyCount = 5;
   bool religiousDays = true;
 
   /// system, light, dark
   String theme = 'system';
 
   Map<String, dynamic> toJson() => {
-        'iftarSoon': iftarSoon,
-        'iftarSoonMinutes': iftarSoonMinutes,
-        'iftarNow': iftarNow,
-        'sahurSoon': sahurSoon,
-        'sahurSoonMinutes': sahurSoonMinutes,
-        'ramadanOnly': ramadanOnly,
-        'prayers': prayers,
-        'daily': daily,
-        'dailyMinute': dailyMinute,
-        'religiousDays': religiousDays,
-        'theme': theme,
-      };
+    'iftarSoon': iftarSoon,
+    'iftarSoonMinutes': iftarSoonMinutes,
+    'iftarNow': iftarNow,
+    'sahurSoon': sahurSoon,
+    'sahurSoonMinutes': sahurSoonMinutes,
+    'ramadanOnly': ramadanOnly,
+    'prayers': prayers,
+    'daily': daily,
+    'dailyCount': dailyCount,
+    'religiousDays': religiousDays,
+    'theme': theme,
+  };
 
   factory Settings.fromJson(Map<String, dynamic> j) {
     final s = Settings();
@@ -168,9 +174,30 @@ class Settings {
     s.ramadanOnly = j['ramadanOnly'] as bool? ?? s.ramadanOnly;
     s.prayers = (j['prayers'] as List?)?.cast<bool>().toList() ?? s.prayers;
     s.daily = j['daily'] as bool? ?? s.daily;
-    s.dailyMinute = j['dailyMinute'] as int? ?? s.dailyMinute;
+    s.dailyCount = j['dailyCount'] as int? ?? s.dailyCount;
     s.religiousDays = j['religiousDays'] as bool? ?? s.religiousDays;
     s.theme = j['theme'] as String? ?? s.theme;
     return s;
   }
+}
+
+/// Kaydedilmiş bir zikir
+class DhikrRecord {
+  const DhikrRecord(this.name, this.count, this.at);
+
+  final String name;
+  final int count;
+  final DateTime at;
+
+  Map<String, dynamic> toJson() => {
+    'n': name,
+    'c': count,
+    't': at.millisecondsSinceEpoch,
+  };
+
+  factory DhikrRecord.fromJson(Map<String, dynamic> j) => DhikrRecord(
+    j['n'] as String,
+    j['c'] as int,
+    DateTime.fromMillisecondsSinceEpoch(j['t'] as int),
+  );
 }

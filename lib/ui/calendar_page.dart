@@ -35,10 +35,13 @@ class _CalendarPageState extends State<CalendarPage> {
               segments: [
                 const ButtonSegment(value: 0, label: Text('Bu ay')),
                 ButtonSegment(
-                    value: 1,
-                    label: Text(ramadan == null
+                  value: 1,
+                  label: Text(
+                    ramadan == null
                         ? 'Ramazan'
-                        : 'Ramazan ${ramadan.first.substring(0, 4)}')),
+                        : 'Ramazan ${ramadan.first.substring(0, 4)}',
+                  ),
+                ),
                 const ButtonSegment(value: 2, label: Text('Dini günler')),
               ],
               selected: {_view},
@@ -52,15 +55,17 @@ class _CalendarPageState extends State<CalendarPage> {
                 key: ValueKey(_view),
                 child: switch (_view) {
                   0 => _Table(
-                      days: s.days
-                          .where((d) => d.date.compareTo(s.todayKey) >= 0)
-                          .toList(),
-                      today: s.todayKey),
+                    days: s.days
+                        .where((d) => d.date.compareTo(s.todayKey) >= 0)
+                        .toList(),
+                    today: s.todayKey,
+                  ),
                   1 => _Table(
-                      days: s.ramadan,
-                      today: s.todayKey,
-                      ramadan: true,
-                      onRetry: s.loadRamadan),
+                    days: s.ramadan,
+                    today: s.todayKey,
+                    ramadan: true,
+                    onRetry: s.loadRamadan,
+                  ),
                   _ => _ReligiousDays(today: today),
                 },
               ),
@@ -73,11 +78,12 @@ class _CalendarPageState extends State<CalendarPage> {
 }
 
 class _Table extends StatelessWidget {
-  const _Table(
-      {required this.days,
-      required this.today,
-      this.ramadan = false,
-      this.onRetry});
+  const _Table({
+    required this.days,
+    required this.today,
+    this.ramadan = false,
+    this.onRetry,
+  });
 
   final List<PrayerDay> days;
   final String today;
@@ -99,42 +105,47 @@ class _Table extends StatelessWidget {
         ),
       );
     }
-    Widget row(List<String> cells,
-            {Color? background, bool header = false, bool dim = false}) =>
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 8),
-          padding: EdgeInsets.symmetric(vertical: header ? 8 : 11, horizontal: 6),
-          decoration: BoxDecoration(
-              color: background, borderRadius: BorderRadius.circular(12)),
-          child: Row(
-            children: [
-              for (var i = 0; i < cells.length; i++)
-                Expanded(
-                  flex: i == 0 ? 15 : 11,
-                  child: Text(
-                    cells[i],
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.visible,
-                    textAlign: i == 0 ? TextAlign.start : TextAlign.center,
-                    style: TextStyle(
-                      fontSize: header ? 12 : 14,
-                      fontFeatures: tabular,
-                      // İmsak ve akşam: oruç tutan için asıl iki sütun
-                      fontWeight: i == 1 || i == 5
-                          ? FontWeight.w700
-                          : FontWeight.w400,
-                      color: header || dim
-                          ? c.onSurfaceVariant
-                          : i == 1 || i == 5
-                              ? c.primary
-                              : c.onSurface,
-                    ),
-                  ),
+    Widget row(
+      List<String> cells, {
+      Color? background,
+      bool header = false,
+      bool dim = false,
+    }) => Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      padding: EdgeInsets.symmetric(vertical: header ? 8 : 11, horizontal: 6),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < cells.length; i++)
+            Expanded(
+              flex: i == 0 ? 15 : 11,
+              child: Text(
+                cells[i],
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.visible,
+                textAlign: i == 0 ? TextAlign.start : TextAlign.center,
+                style: TextStyle(
+                  fontSize: header ? 12 : 14,
+                  fontFeatures: tabular,
+                  // İmsak ve akşam: oruç tutan için asıl iki sütun
+                  fontWeight: i == 1 || i == 5
+                      ? FontWeight.w700
+                      : FontWeight.w400,
+                  color: header || dim
+                      ? c.onSurfaceVariant
+                      : i == 1 || i == 5
+                      ? c.primary
+                      : c.onSurface,
                 ),
-            ],
-          ),
-        );
+              ),
+            ),
+        ],
+      ),
+    );
 
     final fmt = DateFormat('d MMM', 'tr');
     return MediaQuery.withClampedTextScaling(
@@ -151,11 +162,13 @@ class _Table extends StatelessWidget {
                 'Öğle',
                 'İkindi',
                 ramadan ? 'İftar' : 'Akşam',
-                'Yatsı'
+                'Yatsı',
               ], header: true),
               Expanded(
                 child: ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 24),
+                  padding: EdgeInsets.only(
+                    bottom: 24 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   itemCount: days.length + 1,
                   itemBuilder: (context, i) {
                     if (i == days.length) {
@@ -173,14 +186,14 @@ class _Table extends StatelessWidget {
                     return row(
                       [
                         '${d.approximate ? '~' : ''}${fmt.format(d.day)}',
-                        ...d.times
+                        ...d.times,
                       ],
                       dim: d.date.compareTo(today) < 0,
                       background: d.date == today
                           ? c.secondaryContainer
                           : i.isOdd
-                              ? c.surfaceContainer
-                              : null,
+                          ? c.surfaceContainer
+                          : null,
                     );
                   },
                 ),
@@ -208,7 +221,12 @@ class _ReligiousDays extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 600),
         child: ListView.builder(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            4,
+            20,
+            24 + MediaQuery.paddingOf(context).bottom,
+          ),
           itemCount: days.length,
           itemBuilder: (context, i) {
             final r = days[i];
@@ -221,11 +239,16 @@ class _ReligiousDays extends StatelessWidget {
                     width: 58,
                     child: Column(
                       children: [
-                        Text('${r.day.day}',
-                            style: t.textTheme.headlineMedium
-                                ?.copyWith(color: c.primary)),
-                        Text(DateFormat('MMM', 'tr').format(r.day),
-                            style: TextStyle(color: c.onSurfaceVariant)),
+                        Text(
+                          '${r.day.day}',
+                          style: t.textTheme.headlineMedium?.copyWith(
+                            color: c.primary,
+                          ),
+                        ),
+                        Text(
+                          DateFormat('MMM', 'tr').format(r.day),
+                          style: TextStyle(color: c.onSurfaceVariant),
+                        ),
                       ],
                     ),
                   ),
@@ -234,9 +257,13 @@ class _ReligiousDays extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(r.name,
-                            style: const TextStyle(
-                                fontSize: 17, fontWeight: FontWeight.w600)),
+                        Text(
+                          r.name,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         Text(
                           [
                             DateFormat('EEEE', 'tr').format(r.day) +
@@ -249,11 +276,14 @@ class _ReligiousDays extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(left == 0 ? 'Bugün' : '$left gün',
-                      style: TextStyle(
-                          color: c.secondary,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: tabular)),
+                  Text(
+                    left == 0 ? 'Bugün' : '$left gün',
+                    style: TextStyle(
+                      color: c.secondary,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: tabular,
+                    ),
+                  ),
                 ],
               ),
             );

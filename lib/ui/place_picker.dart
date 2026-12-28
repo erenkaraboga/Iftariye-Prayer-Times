@@ -5,8 +5,11 @@ import '../models.dart';
 import '../services/location.dart';
 
 Future<void> showPlacePicker(BuildContext context, AppState state) =>
-    Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => PlacePicker(state: state, onDone: Navigator.pop)));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PlacePicker(state: state, onDone: Navigator.pop),
+      ),
+    );
 
 class PlacePicker extends StatefulWidget {
   const PlacePicker({super.key, required this.state, this.onDone});
@@ -66,14 +69,16 @@ class _PlacePickerState extends State<PlacePicker> {
                   children: [
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(54)),
+                        minimumSize: const Size.fromHeight(54),
+                      ),
                       onPressed: _busy
                           ? null
                           : () => _choose(() => locate(widget.state.places)),
                       icon: _busy
                           ? const SizedBox.square(
                               dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2))
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : const Icon(Icons.my_location),
                       label: Text(_busy ? 'Vakitler alınıyor' : 'Konumumu bul'),
                     ),
@@ -86,15 +91,18 @@ class _PlacePickerState extends State<PlacePicker> {
                         filled: true,
                         fillColor: t.colorScheme.surfaceContainer,
                         border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide.none),
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
                     ),
                     if (_error != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
-                        child: Text(_error!,
-                            style: TextStyle(color: t.colorScheme.error)),
+                        child: Text(
+                          _error!,
+                          style: TextStyle(color: t.colorScheme.error),
+                        ),
                       ),
                   ],
                 ),
@@ -114,13 +122,15 @@ class _PlacePickerState extends State<PlacePicker> {
                           final p = results[i];
                           final selected = p.id == widget.state.place?.id;
                           return ListTile(
-                            contentPadding:
-                                const EdgeInsets.symmetric(horizontal: 24),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                            ),
                             enabled: !_busy,
                             selected: selected,
                             title: Text(p.district),
-                            subtitle:
-                                Text(p.isCentre ? 'İl merkezi' : p.province),
+                            subtitle: Text(
+                              p.isCentre ? 'İl merkezi' : p.province,
+                            ),
                             trailing: selected ? const Icon(Icons.check) : null,
                             onTap: () => _choose(() async => p),
                           );
