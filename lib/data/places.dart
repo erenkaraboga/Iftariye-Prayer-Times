@@ -54,18 +54,40 @@ class PlaceIndex {
     return PlaceIndex(all);
   }
 
-  List<Place> search(String query) {
+  /// Adı eşleşen iller. Hiçbiri eşleşmezse yazılan ilçenin bulunduğu iller,
+  /// eşleşen ilçeyle birlikte.
+  List<({String name, String? district})> provinces([String query = '']) {
     final q = normalize(query);
-    if (q.isEmpty) return all;
-    int rank(Place p) {
-      final d = normalize(p.district), v = normalize(p.province);
-      if (d == q) return 0;
-      if (d.startsWith(q)) return 1;
-      if (v.startsWith(q)) return 2;
-      return d.contains(q) || v.contains(q) ? 3 : 4;
+    final names = {for (final p in all) p.province};
+    final byName = _ranked(names, (n) => n, q);
+    if (byName.isNotEmpty) {
+      return [for (final n in byName) (name: n, district: null)];
     }
+    final found = <String, String>{};
+    for (final p in _ranked(all, (p) => p.district, q)) {
+      found.putIfAbsent(p.province, () => p.district);
+    }
+    return [for (final e in found.entries) (name: e.key, district: e.value)];
+  }
 
-    return [for (var r = 0; r < 4; r++) ...all.where((p) => rank(p) == r)];
+  /// İl merkezi başta olmak üzere ilin ilçeleri.
+  List<Place> districts(String province, [String query = '']) => _ranked(
+    all.where((p) => p.province == province),
+    (p) => p.district,
+    normalize(query),
+  );
+
+  /// Önce sorguyla başlayanlar, sonra içinde geçenler.
+  static List<T> _ranked<T>(
+    Iterable<T> items,
+    String Function(T) name,
+    String q,
+  ) {
+    bool starts(T x) => normalize(name(x)).startsWith(q);
+    return [
+      ...items.where(starts),
+      ...items.where((x) => !starts(x) && normalize(name(x)).contains(q)),
+    ];
   }
 
   /// İlçe listede yoksa (Diyanet merkez ilçeleri il adıyla yayımlar) il merkezi.

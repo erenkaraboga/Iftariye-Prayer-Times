@@ -8,8 +8,8 @@ import 'theme.dart';
 /// [icon] boşsa tesbih simgesi çizilir.
 typedef NavItem = ({IconData? icon, String label});
 
-/// Yüzen alt menü. Seçili sekme genişler ve adını gösterir;
-/// rengi ana ekrandaki sıradaki vakit kutusuyla aynıdır.
+/// Yüzen alt menü. Her sekmenin adı hep görünür. Seçilinin arkasındaki kutu
+/// sekmeden sekmeye kayar; rengi ana ekrandaki sıradaki vakit kutusuyla aynıdır.
 class PillNav extends StatelessWidget {
   const PillNav({
     super.key,
@@ -49,32 +49,49 @@ class PillNav extends StatelessWidget {
             heightFactor: 1,
             child: Container(
               constraints: const BoxConstraints(maxWidth: 440),
-              height: 62,
+              height: 70,
               padding: const EdgeInsets.all(_pad),
               decoration: BoxDecoration(
                 color: const Color(0xFF1C2658),
-                borderRadius: BorderRadius.circular(31),
+                borderRadius: BorderRadius.circular(26),
                 border: Border.all(color: const Color(0xFF36427F)),
               ),
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final small = box.maxWidth * 0.155;
-                  final wide = box.maxWidth - small * (items.length - 1);
-                  return Row(
+              child: Stack(
+                children: [
+                  AnimatedAlign(
+                    duration: reduceMotion(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 280),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment(index * 2 / (items.length - 1) - 1, 0),
+                    child: FractionallySizedBox(
+                      widthFactor: 1 / items.length,
+                      heightFactor: 1,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Mahya.bulb,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final (i, item) in items.indexed)
-                        _Item(
-                          item: item,
-                          selected: i == index,
-                          width: i == index ? wide : small,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            onSelect(i);
-                          },
+                        Expanded(
+                          child: _Item(
+                            item: item,
+                            selected: i == index,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              onSelect(i);
+                            },
+                          ),
                         ),
                     ],
-                  );
-                },
+                  ),
+                ],
               ),
             ),
           ),
@@ -88,66 +105,50 @@ class _Item extends StatelessWidget {
   const _Item({
     required this.item,
     required this.selected,
-    required this.width,
     required this.onTap,
   });
 
   final NavItem item;
   final bool selected;
-  final double width;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? Mahya.night : const Color(0xFFCAD2F4);
+    final color = selected ? Mahya.night : const Color(0xFFDDE3FB);
     return Semantics(
       button: true,
       selected: selected,
       label: item.label,
       excludeSemantics: true,
       onTap: onTap,
-      child: Tooltip(
-        message: item.label,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: reduceMotion(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 280),
-            curve: Curves.easeOutCubic,
-            width: width,
-            alignment: Alignment.center,
-            padding: EdgeInsets.symmetric(horizontal: selected ? 12 : 0),
-            decoration: BoxDecoration(
-              color: selected ? Mahya.bulb : Mahya.bulb.withValues(alpha: 0),
-              borderRadius: BorderRadius.circular(25),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (item.icon case final icon?)
-                    Icon(icon, size: 26, color: color)
-                  else
-                    CustomPaint(
-                      size: const Size.square(26),
-                      painter: _BeadsIcon(color),
-                    ),
-                  if (selected) ...[
-                    const SizedBox(width: 8),
-                    Text(
-                      item.label,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: color,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (item.icon case final icon?)
+                  Icon(icon, size: 26, color: color)
+                else
+                  CustomPaint(
+                    size: const Size.square(26),
+                    painter: _BeadsIcon(color),
+                  ),
+                const SizedBox(height: 3),
+                Text(
+                  item.label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.15,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

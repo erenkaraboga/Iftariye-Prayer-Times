@@ -123,10 +123,7 @@ void main() {
       }
       for (final tab in ['İmsakiye', 'Zikir', 'Kıble', 'Oruç']) {
         await t.tap(
-          find.descendant(
-            of: find.byType(PillNav),
-            matching: find.byTooltip(tab),
-          ),
+          find.descendant(of: find.byType(PillNav), matching: find.text(tab)),
         );
         await t.pump(const Duration(milliseconds: 600));
         expect(t.takeException(), isNull, reason: tab);
@@ -138,12 +135,12 @@ void main() {
   testWidgets('zikir sayar, oruç işaretlenir', (t) async {
     final s = (await t.runAsync(make))!;
     await t.pumpWidget(IftariyeApp(state: s, intro: false));
-    await t.tap(find.byTooltip('Zikir'));
+    await t.tap(find.text('Zikir'));
     await t.pump(const Duration(milliseconds: 500));
     await t.tap(find.text('0'));
     await t.pump(const Duration(milliseconds: 500));
     expect(s.dhikr, 1);
-    await t.tap(find.byTooltip('Oruç'));
+    await t.tap(find.text('Oruç'));
     await t.pump(const Duration(milliseconds: 500));
     await t.ensureVisible(find.text('28').last);
     await t.pump();
@@ -157,6 +154,19 @@ void main() {
     final s = (await t.runAsync(() => make(withPlace: false)))!;
     await t.pumpWidget(IftariyeApp(state: s, intro: false));
     await t.pump();
+    await t.enterText(find.byType(TextField), 'istan');
+    await t.pump();
+    await t.tap(find.text('İstanbul'));
+    await t.pump();
+    // Geri dönünce il listesi yeniden gelir.
+    await t.binding.handlePopRoute();
+    await t.pump();
+    expect(find.text('Adana'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'istan');
+    await t.pump();
+    await t.tap(find.text('İstanbul'));
+    await t.pump();
+    expect(find.text('Adana'), findsNothing);
     await t.enterText(find.byType(TextField), 'sile');
     await t.pump();
     await t.tap(find.text('Şile'));

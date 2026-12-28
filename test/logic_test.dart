@@ -63,8 +63,13 @@ void main() {
     );
     expect(index.match('Ankara', 'Çankaya')!.district, 'Ankara');
     expect(index.match('Bavaria', 'München'), isNull);
-    expect(index.search('sile').first.district, 'Şile');
-    expect(index.search('IĞDIR').first.province, 'Iğdır');
+    expect(index.provinces().length, 81);
+    expect(index.provinces('IĞDIR').single.name, 'Iğdır');
+    expect(index.provinces('sile').first, (name: 'İstanbul', district: 'Şile'));
+    final d = index.districts('İstanbul');
+    expect(d.first.isCentre, isTrue);
+    expect(d.every((p) => p.province == 'İstanbul'), isTrue);
+    expect(index.districts('İstanbul', 'sile').single.district, 'Şile');
   });
 
   group('bildirimler', () {

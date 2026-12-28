@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../data/places.dart';
 import '../models.dart';
 import '../services/location.dart';
 
@@ -23,10 +24,29 @@ class PlacePicker extends StatefulWidget {
   State<PlacePicker> createState() => _PlacePickerState();
 }
 
+/// Önce il, sonra o ilin ilçeleri.
 class _PlacePickerState extends State<PlacePicker> {
-  String _query = '';
+  final _search = TextEditingController();
+  String? _province;
   bool _busy = false;
   String? _error;
+
+  PlaceIndex get _places => widget.state.places;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _show(String? province) {
+    FocusScope.of(context).unfocus();
+    _search.clear();
+    setState(() {
+      _province = province;
+      _error = null;
+    });
+  }
 
   Future<void> _choose(Future<Place> Function() find) async {
     if (_busy) return;
@@ -53,94 +73,157 @@ class _PlacePickerState extends State<PlacePicker> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final results = widget.state.places.search(_query);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Neredesiniz?')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(54),
-                      ),
-                      onPressed: _busy
-                          ? null
-                          : () => _choose(() => locate(widget.state.places)),
-                      icon: _busy
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.my_location),
-                      label: Text(_busy ? 'Vakitler alınıyor' : 'Konumumu bul'),
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      onChanged: (v) => setState(() => _query = v),
-                      decoration: InputDecoration(
-                        hintText: 'İl veya ilçe ara',
-                        prefixIcon: const Icon(Icons.search),
-                        filled: true,
-                        fillColor: t.colorScheme.surfaceContainer,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide.none,
+    final c = Theme.of(context).colorScheme;
+    final province = _province;
+    return PopScope(
+      canPop: province == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_busy) _show(null);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: province == null
+              ? null
+              : BackButton(onPressed: _busy ? null : () => _show(null)),
+          title: Text(
+            province == null ? 'İlinizi seçin' : '$province, ilçe seçin',
+          ),
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (province == null) ...[
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(54),
+                          ),
+                          onPressed: _busy
+                              ? null
+                              : () => _choose(() => locate(_places)),
+                          icon: const Icon(Icons.my_location),
+                          label: const Text('Konumumu bul'),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      TextField(
+                        controller: _search,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          hintText: province == null ? 'İl ara' : 'İlçe ara',
+                          prefixIcon: const Icon(Icons.search),
+                          filled: true,
+                          fillColor: c.surfaceContainer,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide.none,
+                          ),
                         ),
                       ),
-                    ),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(
-                          _error!,
-                          style: TextStyle(color: t.colorScheme.error),
+                      if (_busy)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 12),
+                          child: LinearProgressIndicator(
+                            semanticsLabel: 'Vakitler alınıyor',
+                          ),
                         ),
-                      ),
-                  ],
+                      if (_error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            _error!,
+                            style: TextStyle(color: c.error),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: results.isEmpty
-                    ? const Padding(
-                        padding: EdgeInsets.all(28),
-                        child: Text(
-                          'Bu adla bir ilçe yok. Diyanet bazı merkez ilçeleri il adıyla yayımlıyor; ilinizi arayın.',
-                          textAlign: TextAlign.center,
-                        ),
-                      )
-                    : ListView.builder(
-                        itemCount: results.length,
-                        itemBuilder: (context, i) {
-                          final p = results[i];
-                          final selected = p.id == widget.state.place?.id;
-                          return ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                            ),
-                            enabled: !_busy,
-                            selected: selected,
-                            title: Text(p.district),
-                            subtitle: Text(
-                              p.isCentre ? 'İl merkezi' : p.province,
-                            ),
-                            trailing: selected ? const Icon(Icons.check) : null,
-                            onTap: () => _choose(() async => p),
-                          );
-                        },
-                      ),
-              ),
-            ],
+                Expanded(
+                  child: province == null
+                      ? _provinceList()
+                      : _districtList(province),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _provinceList() {
+    final results = _places.provinces(_search.text);
+    if (results.isEmpty) return _message('Bu adla bir il yok.');
+    return ListView.builder(
+      key: const ValueKey('il'),
+      itemCount: results.length,
+      itemBuilder: (context, i) {
+        final r = results[i];
+        return _row(
+          title: r.name,
+          // İl yerine ilçe adı yazan kişi de doğru ili bulsun.
+          note: r.district == null ? null : '${r.district} bu ilde',
+          selected: r.name == widget.state.place?.province,
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _show(r.name),
+        );
+      },
+    );
+  }
+
+  Widget _districtList(String province) {
+    final results = _places.districts(province, _search.text);
+    if (results.isEmpty) {
+      return _message(
+        'Diyanet bu ilçe için ayrı vakit yayımlamıyor. '
+        'Listenin başındaki il merkezini seçin.',
+      );
+    }
+    return ListView.builder(
+      key: ValueKey(province),
+      itemCount: results.length,
+      itemBuilder: (context, i) {
+        final p = results[i];
+        final selected = p.id == widget.state.place?.id;
+        return _row(
+          title: p.district,
+          note: p.isCentre ? 'İl merkezi ve listede olmayan ilçeler' : null,
+          selected: selected,
+          trailing: selected ? const Icon(Icons.check) : null,
+          onTap: () => _choose(() async => p),
+        );
+      },
+    );
+  }
+
+  Widget _message(String text) => Padding(
+    padding: const EdgeInsets.all(28),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: const TextStyle(fontSize: 16),
+    ),
+  );
+
+  Widget _row({
+    required String title,
+    required String? note,
+    required bool selected,
+    required Widget? trailing,
+    required VoidCallback onTap,
+  }) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+    enabled: !_busy,
+    selected: selected,
+    title: Text(title, style: const TextStyle(fontSize: 18)),
+    subtitle: note == null ? null : Text(note),
+    trailing: trailing,
+    onTap: onTap,
+  );
 }
