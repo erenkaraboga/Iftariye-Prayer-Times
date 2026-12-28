@@ -1,7 +1,7 @@
 name: iftariye_v2
 description: İftar, sahur ve namaz vakitleri.
 publish_to: 'none'
-version: 3.0.0+6
+version: 3.0.0+10
 
 environment:
   sdk: ^3.14.3
