@@ -147,7 +147,8 @@ class Settings {
   int dailyCount = 5;
   bool religiousDays = true;
 
-  /// system, light, dark
+  /// Vakitler bildirim panelinde sürekli dursun.
+  bool panel = true;
 
   Map<String, dynamic> toJson() => {
     'iftarSoon': iftarSoon,
@@ -160,6 +161,7 @@ class Settings {
     'daily': daily,
     'dailyCount': dailyCount,
     'religiousDays': religiousDays,
+    'panel': panel,
   };
 
   factory Settings.fromJson(Map<String, dynamic> j) {
@@ -174,6 +176,7 @@ class Settings {
     s.daily = j['daily'] as bool? ?? s.daily;
     s.dailyCount = j['dailyCount'] as int? ?? s.dailyCount;
     s.religiousDays = j['religiousDays'] as bool? ?? s.religiousDays;
+    s.panel = j['panel'] as bool? ?? s.panel;
     return s;
   }
 }

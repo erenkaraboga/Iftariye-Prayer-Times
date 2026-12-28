@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -72,22 +73,39 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _tab = 0;
+  StreamSubscription<Uri?>? _clicks;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(widget.state.resume());
+    if (widget.state.notifications != null) {
+      unawaited(HomeWidget.initiallyLaunchedFromHomeWidget().then(_openFrom));
+      _clicks = HomeWidget.widgetClicked.listen(_openFrom);
+    }
+  }
+
+  /// Zikirmatik widget'ından gelindiyse o sekme açılır.
+  void _openFrom(Uri? uri) {
+    if (mounted && uri?.host == 'zikir') setState(() => _tab = 2);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(widget.state.resume());
+    final s = widget.state;
+    if (state == AppLifecycleState.resumed) {
+      unawaited(s.syncDhikr());
+      unawaited(s.resume());
+    } else if (state == AppLifecycleState.paused) {
+      unawaited(s.refreshSurfaces());
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_clicks?.cancel());
     super.dispose();
   }
 

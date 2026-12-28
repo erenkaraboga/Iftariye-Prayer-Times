@@ -31,13 +31,36 @@
         <receiver
             android:name=".PrayerWidgetProvider"
             android:exported="false"
-            android:label="Sıradaki vakit">
+            android:label="Namaz vakitleri">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/prayer_widget_info"/>
+        </receiver>
+
+        <receiver
+            android:name=".DhikrWidgetProvider"
+            android:exported="false"
+            android:label="Zikirmatik">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/dhikr_widget_info"/>
+        </receiver>
+
+        <receiver
+            android:name=".RefreshReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
         </receiver>
 
         <receiver

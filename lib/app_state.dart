@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -331,6 +333,25 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Widget'ları ve bildirim panelini uygulamadaki son duruma getirir.
+  Future<void> refreshSurfaces() async {
+    if (notifications == null || !Platform.isAndroid) return;
+    try {
+      await const MethodChannel('iftariye/surfaces').invokeMethod('refresh');
+    } catch (e) {
+      debugPrint('Widget yenilenemedi: $e');
+    }
+  }
+
+  /// Ana ekrandaki widget'tan çekilen zikirleri alır.
+  Future<void> syncDhikr() async {
+    await prefs.reload();
+    final count = prefs.getInt('v3.dhikr') ?? 0;
+    if (count == dhikr) return;
+    dhikr = count;
+    notifyListeners();
+  }
+
   /// Bildirimleri ve ana ekran widget'ını eldeki vakitlerle günceller.
   Future<void> _publish() async {
     final n = notifications, p = place;
@@ -345,19 +366,29 @@ class AppState extends ChangeNotifier {
       ),
     );
     try {
-      final events = [
-        for (final d in days)
-          for (var i = 0; i < prayerNames.length; i++)
-            if (d.at(i).isAfter(now))
-              {
-                't': d.at(i).millisecondsSinceEpoch,
-                'l': i == aksam && d.isRamadan ? 'İftar' : prayerNames[i],
-                'h': d.times[i],
-              },
+      final today = dateKey(todayInTurkey(now));
+      final schedule = [
+        for (final d in days.where((d) => d.date.compareTo(today) >= 0))
+          {
+            't': [
+              for (var i = 0; i < prayerNames.length; i++)
+                d.at(i).millisecondsSinceEpoch,
+            ],
+            'h': d.times,
+            'n': [
+              for (var i = 0; i < prayerNames.length; i++)
+                i == aksam && d.isRamadan ? 'İftar' : prayerNames[i],
+            ],
+            'to': [
+              for (var i = 0; i < prayerNames.length; i++)
+                countdownLabel((day: d, prayer: i, time: d.at(i))),
+            ],
+          },
       ];
-      await HomeWidget.saveWidgetData('events', jsonEncode(events));
+      await HomeWidget.saveWidgetData('schedule', jsonEncode(schedule));
       await HomeWidget.saveWidgetData('place', p.district);
-      await HomeWidget.updateWidget(androidName: 'PrayerWidgetProvider');
+      await HomeWidget.saveWidgetData('panel', settings.panel);
+      await refreshSurfaces();
     } catch (e) {
       debugPrint('Widget güncellenemedi: $e');
     }

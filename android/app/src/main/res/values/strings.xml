@@ -2,4 +2,9 @@
 <resources>
     <string name="app_name">İftariye</string>
     <color name="brand_navy">#0C1233</color>
+    <string name="prayer_widget_note">Sıradaki vakte geri sayım ve günün vakitleri</string>
+    <string name="dhikr_widget_note">Ana ekrandan dokunarak zikir çekin</string>
+    <color name="widget_bulb">#FFCB66</color>
+    <color name="widget_text">#D5DBF7</color>
+    <color name="panel_accent">#B9780F</color>
 </resources>

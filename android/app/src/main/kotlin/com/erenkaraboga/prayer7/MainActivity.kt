@@ -10,12 +10,19 @@ import android.view.Surface
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "iftariye/compass")
             .setStreamHandler(CompassStream(this))
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "iftariye/surfaces")
+            .setMethodCallHandler { _, result ->
+                Schedule.refresh(applicationContext)
+                DhikrWidgetProvider.updateAll(applicationContext)
+                result.success(null)
+            }
     }
 }
 

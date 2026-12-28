@@ -136,15 +136,25 @@ class SettingsPage extends StatelessWidget {
           s.religiousDays,
           (s, v) => s.religiousDays = v,
         ),
-        if (Platform.isAndroid)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-            title: const Text('Ana ekrana widget ekle'),
-            trailing: const Icon(Icons.add_to_home_screen),
-            onTap: () => HomeWidget.requestPinWidget(
-              androidName: 'PrayerWidgetProvider',
-            ),
+        if (Platform.isAndroid) ...[
+          title('Bildirim paneli ve widget'),
+          toggle(
+            'Vakitler panelde dursun',
+            s.panel,
+            (s, v) => s.panel = v,
+            note: 'Ekranı yukarıdan çekince geri sayımı görün',
           ),
+          for (final (text, name) in const [
+            ('Vakit widget\'ı ekle', 'PrayerWidgetProvider'),
+            ('Zikirmatik widget\'ı ekle', 'DhikrWidgetProvider'),
+          ])
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+              title: Text(text),
+              trailing: const Icon(Icons.add_to_home_screen),
+              onTap: () => HomeWidget.requestPinWidget(androidName: name),
+            ),
+        ],
         const Padding(
           padding: EdgeInsets.fromLTRB(20, 24, 20, 0),
           child: Text(

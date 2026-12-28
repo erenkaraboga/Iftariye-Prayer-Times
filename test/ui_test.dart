@@ -85,6 +85,15 @@ void main() {
     expect(again.dhikrLog.single.name, 'Salavat');
   });
 
+  test('widgetten çekilen zikir uygulamaya geçer', () async {
+    final s = await make(withPlace: false);
+    s.countDhikr();
+    // Widget aynı kayda uygulamanın dışından yazar.
+    SharedPreferences.setMockInitialValues({'v3.dhikr': 5});
+    await s.syncDhikr();
+    expect(s.dhikr, 5);
+  });
+
   test('uzun tesbihte her 33 tanede bir nişane var', () {
     expect([33, 99, 100].map(Tesbih.stopsFor), [0, 2, 3]);
   });
