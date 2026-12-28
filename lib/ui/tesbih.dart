@@ -11,7 +11,8 @@ List<int> tesbihRings(int target) => switch (target) {
   _ => const [39, 33, 28],
 };
 
-/// Hedefle aynı sayıda tanesi olan tesbih. Sayılan her tane yanar.
+/// Hedefle aynı sayıda tanesi olan, tek renk tesbih. Sayılan tane, gerçek
+/// tesbihteki gibi ipteki boşluğu geçip sayılanların yanına kayar.
 class Tesbih extends StatefulWidget {
   const Tesbih({super.key, required this.count, required this.target});
 
@@ -66,12 +67,7 @@ class _TesbihPainter extends CustomPainter {
   final Animation<double> tap;
   final bool dark;
 
-  /// Her halka İznik çinisinden bir renk alır.
-  static const _colors = [
-    Color(0xFF2FA9A6),
-    Color(0xFF4A67D6),
-    Color(0xFFE0705E),
-  ];
+  static const _color = Mahya.turquoise;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -79,99 +75,52 @@ class _TesbihPainter extends CustomPainter {
     final side = min(size.width, size.height / 1.16);
     final c = Offset(size.width / 2, side / 2);
     final outer = side * 0.45;
-    final progress = count / target;
-    final done = count == target;
-
-    // Ortadaki kandil, zikir ilerledikçe parlar.
-    final inner = side * 0.2;
-    final wave = Curves.easeOut.transform(tap.value);
-    canvas.drawCircle(
-      c,
-      inner * 1.5,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            Mahya.bulb.withValues(alpha: 0.08 + 0.5 * progress),
-            Mahya.bulb.withValues(alpha: 0),
-          ],
-        ).createShader(Rect.fromCircle(center: c, radius: inner * 1.5)),
-    );
-    if (wave < 1) {
-      canvas.drawCircle(
-        c,
-        inner * (0.6 + (done ? 1.9 : 0.8) * wave),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = done ? 5 : 2.5
-          ..color = const Color(0xFFF0B03C)
-              .withValues(alpha: (done ? 0.8 : 0.45) * (1 - wave)),
-      );
-    }
 
     // Altta imameye yer bırakan açıklık
     const gap = 0.17;
+    // Sayılanla sayılmayan taneler arasındaki boşluk, tane cinsinden
+    const slack = 2.2;
     final threadPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
       ..color = dark ? const Color(0xFF46529A) : const Color(0xFFB3BEE6);
+    final slide = Curves.easeOutCubic.transform(min(1, tap.value * 2.6));
     var index = 0;
     for (final (ring, beads) in rings.indexed) {
       final radius = outer - ring * side * 0.083;
       final span = 2 * pi - (ring == 0 ? gap * 2 : 0);
-      final step = span / beads;
-      final r = min(radius * step / 2 * 0.9, side * 0.036);
+      final step = span / (beads + slack);
+      final r = min(radius * step / 2 * 0.94, side * 0.036);
       final start = pi / 2 + (ring == 0 ? gap : 0) + step / 2;
       canvas.drawCircle(c, radius, threadPaint);
-      final color = _colors[ring];
       for (var i = 0; i < beads; i++, index++) {
-        final a = start + i * step;
-        final p = c + Offset(cos(a), sin(a)) * radius;
-        final on = index < count;
-        final newest = index == count - 1;
-        final pop = newest ? sin(pi * min(1, tap.value * 2)) : 0.0;
-        final grow = rings.length == 1 ? 0.5 : 0.28;
-        _bead(canvas, p, r * (1 + grow * pop), color, on, pop * grow * 1.4);
+        final shift = index >= count
+            ? slack
+            : index == count - 1
+            ? slack * (1 - slide)
+            : 0.0;
+        final a = start + (i + shift) * step;
+        _bead(canvas, c + Offset(cos(a), sin(a)) * radius, r);
       }
     }
     _tassel(canvas, c + Offset(0, outer), side);
   }
 
-  void _bead(
-    Canvas canvas,
-    Offset p,
-    double r,
-    Color color,
-    bool on,
-    double pop,
-  ) {
-    if (on) {
-      canvas.drawCircle(
-        p,
-        r * (1.5 + pop),
-        Paint()
-          ..color = const Color(0xFFFFB52E)
-              .withValues(alpha: (dark ? 0.26 : 0.3) + 0.2 * pop),
-      );
-    }
-    final colors = on
-        ? const [Color(0xFFFFF6DC), Color(0xFFFFC44F), Color(0xFFD98A1F)]
-        : [
-            Color.lerp(color, Colors.white, 0.62)!,
-            color,
-            Color.lerp(color, Mahya.night, 0.4)!,
-          ];
-    canvas.drawCircle(
-      p,
-      r,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.35, -0.45),
-          radius: 0.95,
-          colors: colors,
-          stops: const [0, 0.42, 1],
-        ).createShader(Rect.fromCircle(center: p, radius: r)),
-    );
-  }
+  void _bead(Canvas canvas, Offset p, double r) => canvas.drawCircle(
+    p,
+    r,
+    Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-0.35, -0.45),
+        radius: 0.95,
+        colors: [
+          Color.lerp(_color, Colors.white, 0.62)!,
+          _color,
+          Color.lerp(_color, Mahya.night, 0.4)!,
+        ],
+        stops: const [0, 0.42, 1],
+      ).createShader(Rect.fromCircle(center: p, radius: r)),
+  );
 
   /// İmame ve püskül; her sayışta sönümlenerek sallanır.
   void _tassel(Canvas canvas, Offset at, double side) {
@@ -201,7 +150,7 @@ class _TesbihPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = u * 0.26
-      ..color = _colors[2];
+      ..color = _color;
     for (var i = -3; i <= 3; i++) {
       canvas.drawPath(
         Path()

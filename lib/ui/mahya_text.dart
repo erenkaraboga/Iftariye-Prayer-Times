@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show PointMode;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -18,46 +19,49 @@ const _glyphs = {
   '9': [14, 17, 17, 15, 1, 1, 14],
 };
 
-bool _lit(String digit, int col, int row) =>
-    col >= 0 &&
-    col < 5 &&
-    row >= 0 &&
-    row < 7 &&
-    _glyphs[digit]![row] >> (4 - col) & 1 == 1;
+/// SS:DD:SS için 39 sütun × 7 satır; dizin = sütun * 7 + satır.
+const _columns = 39;
 
-/// Uzaktan ve gözlüksüz okunabilsin diye yalnızca dört hane gösterilir:
-/// bir saatten çoksa saat:dakika, azsa dakika:saniye.
-({String left, String right, String leftUnit, String rightUnit}) countdownParts(
-  Duration d,
-) {
-  final s = max(0, min(d.inSeconds, 99 * 3600));
-  String two(int n) => n.toString().padLeft(2, '0');
-  return s >= 3600
-      ? (
-          left: two(s ~/ 3600),
-          right: two(s ~/ 60 % 60),
-          leftUnit: 'saat',
-          rightUnit: 'dakika',
-        )
-      : (
-          left: two(s ~/ 60),
-          right: two(s % 60),
-          leftUnit: 'dakika',
-          rightUnit: 'saniye',
-        );
+List<bool> _pattern(String text) {
+  final cells = List.filled(_columns * 7, false);
+  var x = 0;
+  for (final ch in text.split('')) {
+    if (ch == ':') {
+      cells[x * 7 + 2] = cells[x * 7 + 4] = true;
+      x += 2;
+      continue;
+    }
+    final g = _glyphs[ch]!;
+    for (var row = 0; row < 7; row++) {
+      for (var col = 0; col < 5; col++) {
+        if (g[row] >> (4 - col) & 1 == 1) cells[(x + col) * 7 + row] = true;
+      }
+    }
+    x += 6;
+  }
+  return cells;
 }
 
-/// İki minare arasına asılmış geri sayım.
+String clockText(Duration d) {
+  final s = max(0, min(d.inSeconds, 99 * 3600 + 3599));
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(s ~/ 3600)}:${two(s ~/ 60 % 60)}:${two(s % 60)}';
+}
+
+/// İki minare arasına asılmış ampullerle geri sayım.
 class MahyaCountdown extends StatefulWidget {
   const MahyaCountdown({super.key, required this.remaining});
 
   final Duration remaining;
 
-  /// Rakamların genişliğe oranla kapladığı yükseklik
-  static double heightFor(double width) => width / _units * 10.2;
+  static const _units = _columns + 2.4;
 
-  /// Rakamlar 5+2+5, ayraç, 5+2+5; iki yanda birer birim pay
-  static const _units = 31.0;
+  static double heightFor(double width) => width / _units * 10;
+
+  /// Saat, dakika ve saniye çiftlerinin orta noktaları (genişliğe oranla)
+  static final centers = [
+    for (final col in [5, 19, 33]) 0.5 + (col - (_columns - 1) / 2) / _units,
+  ];
 
   @override
   State<MahyaCountdown> createState() => _MahyaCountdownState();
@@ -67,24 +71,18 @@ class _MahyaCountdownState extends State<MahyaCountdown>
     with SingleTickerProviderStateMixin {
   late final _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 380),
+    duration: const Duration(milliseconds: 420),
     value: 1,
   );
-  late String _to = _digits();
-  late String _from = _to;
-
-  String _digits() {
-    final p = countdownParts(widget.remaining);
-    return p.left + p.right;
-  }
+  late List<bool> _to = _pattern(clockText(widget.remaining));
+  late List<bool> _from = _to;
 
   @override
   void didUpdateWidget(MahyaCountdown old) {
     super.didUpdateWidget(old);
-    final next = _digits();
-    if (next == _to) return;
+    if (clockText(old.remaining) == clockText(widget.remaining)) return;
     _from = _to;
-    _to = next;
+    _to = _pattern(clockText(widget.remaining));
     reduceMotion(context) ? _c.value = 1 : _c.forward(from: 0);
   }
 
@@ -96,22 +94,12 @@ class _MahyaCountdownState extends State<MahyaCountdown>
 
   @override
   Widget build(BuildContext context) {
-    final p = countdownParts(widget.remaining);
+    final m = max(0, widget.remaining.inMinutes);
     return Semantics(
-      label:
-          '${int.parse(p.left)} ${p.leftUnit} '
-          '${int.parse(p.right)} ${p.rightUnit} kaldı',
+      label: '${m ~/ 60} saat ${m % 60} dakika kaldı',
       child: RepaintBoundary(
         child: CustomPaint(
-          painter: _MahyaPainter(
-            _from,
-            _to,
-            _c,
-            colon:
-                p.leftUnit == 'dakika' ||
-                widget.remaining.inSeconds.isEven ||
-                reduceMotion(context),
-          ),
+          painter: _MahyaPainter(_from, _to, _c),
           size: Size.infinite,
         ),
       ),
@@ -120,121 +108,79 @@ class _MahyaCountdownState extends State<MahyaCountdown>
 }
 
 class _MahyaPainter extends CustomPainter {
-  _MahyaPainter(this.from, this.to, this.t, {required this.colon})
-    : super(repaint: t);
+  _MahyaPainter(this.from, this.to, this.t) : super(repaint: t);
 
-  final String from, to;
+  final List<bool> from, to;
   final Animation<double> t;
-  final bool colon;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final p = size.width / MahyaCountdown._units;
+    final pitch = size.width / MahyaCountdown._units;
+    final left = (size.width - pitch * (_columns - 1)) / 2;
     double curve(double x) {
       final u = 2 * x / size.width - 1;
-      return p * 1.5 * (1 - u * u);
+      return pitch * 1.6 * (1 - u * u);
     }
 
+    // Işıkların asıldığı ip, minarelere kadar uzanır.
     final rope = Path()..moveTo(0, 0);
     for (var i = 1; i <= 40; i++) {
       final x = size.width * i / 40;
       rope.lineTo(x, curve(x));
     }
-    final string = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..color = Colors.white.withValues(alpha: 0.6);
-    canvas.drawPath(rope, string);
+    canvas.drawPath(
+      rope,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = Colors.white.withValues(alpha: 0.6),
+    );
 
-    const starts = [2.0, 8.6, 17.4, 24.0];
+    final off = <Offset>[], lit = <Offset>[], on = <Offset>[];
+    final dying = <Offset>[];
+    for (var col = 0; col < _columns; col++) {
+      final x = left + col * pitch;
+      for (var row = 0; row < 7; row++) {
+        final i = col * 7 + row;
+        final p = Offset(x, curve(x) + pitch * (row + 1.3));
+        if (to[i]) {
+          (from[i] ? lit : on).add(p);
+        } else {
+          (from[i] ? dying : off).add(p);
+        }
+      }
+    }
+    void dots(List<Offset> at, double d, Color color, [double blur = 0]) =>
+        canvas.drawPoints(
+          PointMode.points,
+          at,
+          Paint()
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = d * pitch
+            ..color = color
+            ..maskFilter = blur == 0
+                ? null
+                : MaskFilter.blur(BlurStyle.normal, blur * pitch),
+        );
+    void bulbs(List<Offset> at, double level, [double pop = 1]) {
+      if (at.isEmpty || level == 0) return;
+      // Koyu gölge, gündüz göğünde de ışığı öne çıkarır.
+      dots(at, 1.9, Mahya.night.withValues(alpha: 0.42 * level), 0.5);
+      dots(at, 2 * pop, _glow.withValues(alpha: 0.5 * level), 0.7);
+      dots(at, 1.12 * pop, _glow.withValues(alpha: 0.85 * level));
+      dots(at, 0.86, const Color(0xFFFFEFB8).withValues(alpha: level));
+      dots(at, 0.5, Colors.white.withValues(alpha: level));
+    }
+
+    dots(off, 0.26, Colors.white.withValues(alpha: 0.12));
     final v = Curves.easeOut.transform(t.value);
-    for (var i = 0; i < 4; i++) {
-      final left = starts[i] * p + p * 0.25;
-      final mid = left + 2 * p;
-      final at = Offset(left, curve(mid) + p * 1.5);
-      // İpler rakamın en üst ışıklarına bağlanır.
-      final top = [
-        for (var c = 0; c < 5; c++)
-          if (_lit(to[i], c, 0)) c.toDouble(),
-      ];
-      for (final dx in {top.first, top.last}) {
-        final x = left + dx * p;
-        canvas.drawLine(Offset(x, curve(x)), Offset(x, at.dy), string);
-      }
-      if (from[i] == to[i] || v == 1) {
-        _digit(canvas, to[i], at, p);
-      } else {
-        // Eski rakam sönerken yenisi yanar.
-        final box = Rect.fromLTWH(at.dx - p * 2, at.dy - p * 2, p * 8, p * 10);
-        for (final (d, a) in [(from[i], 1 - v), (to[i], v)]) {
-          canvas.saveLayer(
-            box,
-            Paint()..color = Colors.white.withValues(alpha: a),
-          );
-          _digit(canvas, d, at, p);
-          canvas.restore();
-        }
-      }
-    }
-    final c = size.width / 2;
-    for (final row in [2.0, 4.6]) {
-      final o = Offset(c, curve(c) + p * (1.5 + row));
-      canvas.drawCircle(o, p * 0.72, Paint()..color = _shade);
-      canvas.drawCircle(
-        o,
-        p * 0.52,
-        Paint()..color = colon ? _tube : _tube.withValues(alpha: 0.45),
-      );
-    }
+    bulbs(dying, 1 - v);
+    bulbs(lit, 1);
+    bulbs(on, v, 1 + 0.4 * sin(pi * v));
   }
 
-  static const _tube = Color(0xFFFFD98A);
-  static final _shade = Mahya.night.withValues(alpha: 0.6);
-
-  /// Işıklar tek tek nokta değil, kesintisiz kalın bir çizgi olarak okunur.
-  void _digit(Canvas canvas, String d, Offset at, double p) {
-    final path = Path();
-    final bulbs = <Offset>[];
-    for (var r = 0; r < 7; r++) {
-      for (var c = 0; c < 5; c++) {
-        if (!_lit(d, c, r)) continue;
-        final o = at + Offset(c * p, r * p);
-        bulbs.add(o);
-        for (final (dc, dr) in [(1, 0), (0, 1), (1, 1), (-1, 1)]) {
-          if (!_lit(d, c + dc, r + dr)) continue;
-          // Köşegen, yalnızca dik komşu yoksa bağlanır.
-          if (dc != 0 &&
-              dr != 0 &&
-              (_lit(d, c + dc, r) || _lit(d, c, r + dr))) {
-            continue;
-          }
-          path
-            ..moveTo(o.dx, o.dy)
-            ..lineTo(o.dx + dc * p, o.dy + dr * p);
-        }
-      }
-    }
-    Paint stroke(double w, Color color) => Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = w
-      ..color = color;
-    canvas
-      ..drawPath(
-        path,
-        stroke(p * 1.5, const Color(0xFFFFB52E).withValues(alpha: 0.5))
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, p * 0.9),
-      )
-      ..drawPath(path, stroke(p * 1.32, const Color(0xFF1A1B45)))
-      ..drawPath(path, stroke(p * 0.96, _tube));
-    final bulb = Paint()..color = Colors.white;
-    for (final o in bulbs) {
-      canvas.drawCircle(o, p * 0.26, bulb);
-    }
-  }
+  static const _glow = Color(0xFFFFBE3D);
 
   @override
-  bool shouldRepaint(_MahyaPainter old) =>
-      old.to != to || old.from != from || old.colon != colon;
+  bool shouldRepaint(_MahyaPainter old) => old.to != to || old.from != from;
 }

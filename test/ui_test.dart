@@ -11,7 +11,7 @@ import 'package:iftariye_v2/data/prayer_api.dart';
 import 'package:iftariye_v2/data/weather.dart';
 import 'package:iftariye_v2/main.dart';
 import 'package:iftariye_v2/models.dart';
-import 'package:iftariye_v2/ui/lamp_nav.dart';
+import 'package:iftariye_v2/ui/arch_nav.dart';
 import 'package:iftariye_v2/ui/mahya_text.dart';
 import 'package:iftariye_v2/ui/settings_page.dart';
 import 'package:iftariye_v2/ui/tesbih.dart';
@@ -65,12 +65,13 @@ void main() {
     return s;
   }
 
-  test('geri sayım: çoksa saat, azsa dakika', () {
-    var p = countdownParts(const Duration(hours: 1, minutes: 5, seconds: 9));
-    expect([p.left, p.right, p.leftUnit], ['01', '05', 'saat']);
-    p = countdownParts(const Duration(minutes: 59, seconds: 59));
-    expect([p.left, p.right, p.leftUnit], ['59', '59', 'dakika']);
-    expect(countdownParts(const Duration(seconds: -3)).right, '00');
+  test('geri sayım saat, dakika, saniye gösterir', () {
+    expect(
+      clockText(const Duration(hours: 1, minutes: 5, seconds: 9)),
+      '01:05:09',
+    );
+    expect(clockText(const Duration(minutes: 59, seconds: 59)), '00:59:59');
+    expect(clockText(const Duration(seconds: -3)), '00:00:00');
   });
 
   test('zikir kaydı saklanır', () async {
@@ -117,12 +118,12 @@ void main() {
         expect(find.byType(SingleChildScrollView), findsNothing);
         expect(
           t.getBottomLeft(find.text('Yatsı')).dy,
-          lessThan(t.getTopLeft(find.byType(LampNav)).dy + LampNav.rise),
+          lessThan(t.getTopLeft(find.byType(ArchNav)).dy),
         );
       }
       for (final tab in ['İmsakiye', 'Zikir', 'Kıble', 'Oruç']) {
         await t.tap(
-          find.descendant(of: find.byType(LampNav), matching: find.text(tab)),
+          find.descendant(of: find.byType(ArchNav), matching: find.text(tab)),
         );
         await t.pump(const Duration(milliseconds: 600));
         expect(t.takeException(), isNull, reason: tab);

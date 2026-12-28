@@ -15,7 +15,7 @@ import 'ui/dhikr_page.dart';
 import 'ui/fast_page.dart';
 import 'ui/home_page.dart';
 import 'ui/intro.dart';
-import 'ui/lamp_nav.dart';
+import 'ui/arch_nav.dart';
 import 'ui/place_picker.dart';
 import 'ui/qibla_page.dart';
 import 'ui/theme.dart';
@@ -117,9 +117,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             ],
           ),
           extendBody: true,
-          bottomNavigationBar: LampNav(
+          bottomNavigationBar: ArchNav(
             index: _tab,
-            fade: _tab == 0 ? null : Theme.of(context).colorScheme.surface,
             onSelect: (i) => setState(() => _tab = i),
             items: const [
               (icon: Icons.mosque, label: 'Vakitler'),

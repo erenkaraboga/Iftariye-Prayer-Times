@@ -157,11 +157,7 @@ class _HomePageState extends State<HomePage>
                     height: countH,
                     child: MahyaCountdown(remaining: next.time.difference(now)),
                   ),
-                  SizedBox(
-                    width: rope,
-                    height: unitsH,
-                    child: _units(next.time.difference(now)),
-                  ),
+                  SizedBox(width: rope, height: unitsH, child: _units(rope)),
                 ] else
                   Expanded(child: _empty()),
                 const Spacer(),
@@ -315,23 +311,26 @@ class _HomePageState extends State<HomePage>
     ),
   );
 
-  Widget _units(Duration left) {
-    final p = countdownParts(left);
-    Widget unit(String text) => Expanded(
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          color: Colors.white,
-        ),
-      ),
-    );
-    return ExcludeSemantics(
-      child: Row(children: [unit(p.leftUnit), unit(p.rightUnit)]),
-    );
-  }
+  Widget _units(double width) => ExcludeSemantics(
+    child: Stack(
+      children: [
+        for (final (i, text) in ['saat', 'dakika', 'saniye'].indexed)
+          Positioned(
+            left: MahyaCountdown.centers[i] * width - 50,
+            width: 100,
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 
   Widget _event(DateTime date, PrayerDay? today) {
     final upcoming = religiousDays.where(
