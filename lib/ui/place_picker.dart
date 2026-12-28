@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../data/places.dart';
 import '../models.dart';
 import '../services/location.dart';
+import 'dua_request.dart';
 
 Future<void> showPlacePicker(BuildContext context, AppState state) =>
     Navigator.of(context).push(
@@ -56,6 +57,8 @@ class _PlacePickerState extends State<PlacePicker> {
       _error = null;
     });
     final first = widget.state.place == null;
+    // İlk açılışta bu ekran, konum seçilince yerini ana ekrana bırakır.
+    final navigator = Navigator.of(context);
     try {
       await widget.state.setPlace(await find());
       if (first) {
@@ -69,6 +72,9 @@ class _PlacePickerState extends State<PlacePicker> {
       _error = 'Vakitler alınamadı. İnternet bağlantınızı kontrol edin.';
     }
     if (mounted) setState(() => _busy = false);
+    if (first && widget.state.place != null && navigator.mounted) {
+      await showDuaRequest(navigator.context);
+    }
   }
 
   @override

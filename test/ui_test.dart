@@ -178,6 +178,39 @@ void main() {
     }
     expect(s.place?.district, 'Şile');
     expect(find.text('Akşama kalan'), findsOneWidget);
+    // Dua ricası bir kez gelir; sonraki açılışta ve konum değişince gelmez.
+    await t.pump(const Duration(seconds: 2));
+    await t.tap(find.text('Âmin'));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Âmin'), findsNothing);
+    await t.tap(find.text('Şile, İstanbul'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.enterText(find.byType(TextField), 'ankara');
+    await t.pump();
+    await t.tap(find.text('Ankara'));
+    await t.pump();
+    await t.tap(find.text('Ankara'));
+    for (var i = 0; i < 6; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await t.pump(const Duration(milliseconds: 300));
+    }
+    expect(s.place?.province, 'Ankara');
+    expect(find.text('Âmin'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    final again = AppState(
+      prefs: s.prefs,
+      places: index,
+      api: s.api,
+      clock: () => s.now,
+    );
+    await t.pumpWidget(IftariyeApp(state: again, intro: false));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Akşama kalan'), findsOneWidget);
+    expect(find.text('Âmin'), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
 
