@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
-/// Logonun geometrisi: ışıklardan bir hilal, birim çemberde.
-/// Android simgeleri de aynı formülle üretilir (tool/make_icons.py).
+/// Logonun geometrisi: ışıklardan bir hilal ve yıldız, birim çemberde.
+/// Tek renkli Android simgesi ve splash de aynı formülle üretilir (tool/make_icons.py).
 final List<({Offset at, double r})> crescentBulbs = () {
   final out = <({Offset at, double r})>[];
   const n = 23;
@@ -21,6 +21,15 @@ final List<({Offset at, double r})> crescentBulbs = () {
         r: (0.03 + 0.032 * sin(pi * s)) * (0.4 + 0.6 * radius),
       ));
     }
+  }
+  // Hilalin ucundan sarkan sekiz köşeli yıldız
+  for (var i = 0; i < 32; i++) {
+    final a = i * pi / 16 - pi / 2;
+    final radius = 0.34 - 0.15 * (4 - (i % 4 * 2 - 4).abs()) / 4;
+    out.add((
+      at: Offset(cos(a), sin(a)) * radius + const Offset(0.36, -0.1),
+      r: 0.024,
+    ));
   }
   return out;
 }();

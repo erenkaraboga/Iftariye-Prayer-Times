@@ -1,14 +1,15 @@
 """Uygulama simgelerini üretir: python3 tool/make_icons.py  (Pillow gerekir)
 
-Geometri lib/ui/crescent.dart ile aynıdır.
+Uygulama simgesi tool/logo.jpg'den, tek renkli simge ve açılış hilali
+lib/ui/crescent.dart ile aynı geometriden gelir.
 """
 from math import cos, pi, sin
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageEnhance
 
 RES = Path(__file__).parent.parent / 'android/app/src/main/res'
-NIGHT = (12, 18, 51)
+LOGO = Image.open(Path(__file__).parent / 'logo.jpg').convert('RGB')
 
 
 def bulbs():
@@ -22,6 +23,11 @@ def bulbs():
             r = 1 - (0 if tracks == 1 else thick * k / (tracks - 1))
             yield (cos(a) * r + 0.1, sin(a) * r - 0.06,
                    (0.03 + 0.032 * max(0, sin(pi * s))) * (0.4 + 0.6 * r))
+    # Hilalin ucundan sarkan sekiz köşeli yıldız
+    for i in range(32):
+        a = i * pi / 16 - pi / 2
+        r = 0.34 - 0.15 * (4 - abs(i % 4 * 2 - 4)) / 4
+        yield 0.36 + cos(a) * r, -0.1 + sin(a) * r, 0.024
 
 
 def vector(name, layers, unit=24):
@@ -40,32 +46,44 @@ def vector(name, layers, unit=24):
         + paths + '</vector>\n')
 
 
-def bitmap(size):
-    big = size * 4
-    img = Image.new('RGBA', (big, big), (0, 0, 0, 0))
-    base = Image.new('RGBA', (big, big))
-    d = ImageDraw.Draw(base)
-    for y in range(big):
-        t = y / big
-        d.line([(0, y), (big, y)], fill=tuple(
-            int(a + (b - a) * t) for a, b in zip((38, 44, 112), NIGHT)) + (255,))
-    for scale, alpha, color in ((2.4, 50, (255, 203, 102)), (1.6, 90, (255, 203, 102)),
-                                (1, 255, (255, 243, 209))):
-        layer = Image.new('RGBA', (big, big), (0, 0, 0, 0))
-        ld = ImageDraw.Draw(layer)
-        for x, y, r in bulbs():
-            cx, cy, rr = big / 2 + x * big * .33, big / 2 + y * big * .33, r * big * .33 * scale
-            ld.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=color + (alpha,))
-        base = Image.alpha_composite(base, layer)
-    mask = Image.new('L', (big, big), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, big - 1, big - 1], big * .23, fill=255)
-    img.paste(base, mask=mask)
-    return img.resize((size, size), Image.LANCZOS)
+def square(size, keep):
+    """Logonun ortasından [keep] oranında kare; küçük boyda ışıklar sönmesin."""
+    w = LOGO.width
+    e = round(w * (1 - keep) / 2)
+    if e >= 0:
+        img = LOGO.crop((e, e, w - e, w - e))
+    else:  # Sistem maskesinin dışında kalan pay, kenar yansıtılarak doldurulur.
+        img = Image.new('RGB', (w - 2 * e, w - 2 * e))
+        for x in (-1, 0, 1):
+            for y in (-1, 0, 1):
+                tile = LOGO
+                if x:
+                    tile = tile.transpose(Image.FLIP_LEFT_RIGHT)
+                if y:
+                    tile = tile.transpose(Image.FLIP_TOP_BOTTOM)
+                img.paste(tile, (x * w - e, y * w - e))
+    img = img.resize((size, size), Image.LANCZOS)
+    if size < 512:
+        img = ImageEnhance.Brightness(img).enhance(1.12)
+        img = ImageEnhance.Contrast(img).enhance(1.1)
+    return img
 
 
-vector('launcher_foreground', [('#2EFFCB66', 2.4), ('#59FFCB66', 1.6), ('#FFF3D1', 1)])
+def rounded(size):
+    big = square(size * 4, 0.84)
+    mask = Image.new('L', big.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [0, 0, big.width - 1, big.width - 1], big.width * .23, fill=255)
+    out = Image.new('RGBA', big.size, (0, 0, 0, 0))
+    out.paste(big, mask=mask)
+    return out.resize((size, size), Image.LANCZOS)
+
+
 vector('launcher_monochrome', [('#FFFFFF', 1.25)])
 vector('splash_crescent', [('#3A4684', 1)])
-for density, size in dict(mdpi=48, hdpi=72, xhdpi=96, xxhdpi=144, xxxhdpi=192).items():
-    bitmap(size).save(RES / f'mipmap-{density}' / 'launcher_icon.png')
-bitmap(512).save(Path(__file__).parent / 'play_store_icon.png')
+for density, scale in dict(mdpi=1, hdpi=1.5, xhdpi=2, xxhdpi=3, xxxhdpi=4).items():
+    folder = RES / f'mipmap-{density}'
+    rounded(int(48 * scale)).save(folder / 'launcher_icon.png')
+    # 108 dp'nin yalnızca ortadaki 72 dp'si görünür; hilal onun içine sığar.
+    square(int(108 * scale), 1.2).save(folder / 'launcher_art.webp', quality=90)
+square(512, 0.84).save(Path(__file__).parent / 'store/icon_512.png')
