@@ -40,8 +40,8 @@ void main() {
     }
   });
 
-  Future<AppState> make({bool withPlace = true}) async {
-    SharedPreferences.setMockInitialValues({});
+  Future<AppState> make({bool withPlace = true, bool welcomed = true}) async {
+    SharedPreferences.setMockInitialValues({'v3.welcomed': welcomed});
     final s = AppState(
       prefs: await SharedPreferences.getInstance(),
       places: index,
@@ -149,6 +149,45 @@ void main() {
     expect(s.fasts.values, [Fast.kept]);
     await t.pumpWidget(const SizedBox());
   });
+
+  for (final (size, scale) in [
+    (const Size(320, 640), 1.6),
+    (const Size(412, 915), 1.0),
+    (const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('tanıtım sayfaları bir kez gösterilir: $size', (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearAllTestValues);
+      final s = (await t.runAsync(
+        () => make(withPlace: false, welcomed: false),
+      ))!;
+      await t.pumpWidget(IftariyeApp(state: s, intro: false));
+      Future<void> settle() async {
+        for (var i = 0; i < 5; i++) {
+          await t.pump(const Duration(milliseconds: 600));
+        }
+      }
+
+      await settle();
+      await t.tap(find.text('Devam'));
+      await settle();
+      expect(find.text('Tesbih ve pusula yanınızda'), findsOneWidget);
+      // Geri tuşu önceki sayfaya döner.
+      await t.binding.handlePopRoute();
+      await settle();
+      expect(find.text('Vakitler minareler arasında'), findsOneWidget);
+      await t.tap(find.text('Geç'));
+      await settle();
+      await t.tap(find.text('Bildirimleri aç'));
+      await settle();
+      expect(find.text('İlinizi seçin'), findsOneWidget);
+      expect(s.welcomed, isTrue);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('ilk açılışta ilçe seçilir', (t) async {
     final s = (await t.runAsync(() => make(withPlace: false)))!;

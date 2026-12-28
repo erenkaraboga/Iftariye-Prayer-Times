@@ -15,6 +15,7 @@ import 'ui/dhikr_page.dart';
 import 'ui/fast_page.dart';
 import 'ui/home_page.dart';
 import 'ui/intro.dart';
+import 'ui/onboarding.dart';
 import 'ui/pill_nav.dart';
 import 'ui/place_picker.dart';
 import 'ui/qibla_page.dart';
@@ -95,6 +96,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     listenable: widget.state,
     builder: (context, _) {
       final s = widget.state;
+      if (!s.welcomed) return Onboarding(state: s);
       if (s.place == null) return PlacePicker(state: s);
       final pages = [
         HomePage(state: s),

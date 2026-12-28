@@ -61,10 +61,6 @@ class _PlacePickerState extends State<PlacePicker> {
     final navigator = Navigator.of(context);
     try {
       await widget.state.setPlace(await find());
-      if (first) {
-        await widget.state.notifications?.requestPermission();
-        await widget.state.refreshPermissions();
-      }
       if (mounted) widget.onDone?.call(context);
     } on UserError catch (e) {
       _error = e.message;

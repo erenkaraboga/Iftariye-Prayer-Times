@@ -107,20 +107,10 @@ class _QiblaPageState extends State<QiblaPage> {
                     child: TweenAnimationBuilder<double>(
                       tween: Tween(end: _aligned ? 1 : 0),
                       duration: const Duration(milliseconds: 500),
-                      builder: (context, glow, _) => Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          CustomPaint(painter: _CasePainter(glow)),
-                          Transform.rotate(
-                            angle: -(h ?? 0) * pi / 180,
-                            child: RepaintBoundary(
-                              child: CustomPaint(
-                                painter: _RosePainter(_bearing),
-                              ),
-                            ),
-                          ),
-                          CustomPaint(painter: _GlassPainter(glow)),
-                        ],
+                      builder: (context, glow, _) => Compass(
+                        heading: h ?? 0,
+                        bearing: _bearing,
+                        glow: glow,
                       ),
                     ),
                   ),
@@ -152,6 +142,33 @@ class _QiblaPageState extends State<QiblaPage> {
       ),
     );
   }
+}
+
+/// Pirinç pusula. [glow] 1 olunca kıble bulunmuştur, çerçeve parlar.
+class Compass extends StatelessWidget {
+  const Compass({
+    super.key,
+    required this.heading,
+    required this.bearing,
+    required this.glow,
+  });
+
+  final double heading, bearing, glow;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      CustomPaint(painter: _CasePainter(glow)),
+      Transform.rotate(
+        angle: -heading * _rad,
+        child: RepaintBoundary(
+          child: CustomPaint(painter: _RosePainter(bearing)),
+        ),
+      ),
+      CustomPaint(painter: _GlassPainter(glow)),
+    ],
+  );
 }
 
 const _rad = pi / 180;

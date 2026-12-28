@@ -77,6 +77,14 @@ class AppState extends ChangeNotifier {
     for (final d in j as List) PrayerDay.fromJson(d as Map<String, dynamic>),
   ];
 
+  /// Tanıtım sayfaları bir kez gösterilir.
+  bool get welcomed => prefs.getBool('v3.welcomed') ?? false;
+
+  Future<void> finishWelcome() async {
+    await prefs.setBool('v3.welcomed', true);
+    notifyListeners();
+  }
+
   void _restore() {
     settings = _read('v3.settings', (j) => Settings.fromJson(j)) ?? Settings();
     place =
