@@ -6,10 +6,27 @@ lib/ui/crescent.dart ile aynı geometriden gelir.
 from math import cos, pi, sin
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageEnhance
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 RES = Path(__file__).parent.parent / 'android/app/src/main/res'
-LOGO = Image.open(Path(__file__).parent / 'logo.jpg').convert('RGB')
+
+
+def lit(img):
+    """Simge küçülünce ampuller sönük noktalara dönüşmesin: ampulleri
+    büyütür, çevrelerine sıcak bir ışıma ekler."""
+    bulb = img.convert('L').point(lambda v: 255 if v > 175 else 0)
+    bulb = bulb.filter(ImageFilter.GaussianBlur(3)).point(lambda v: min(255, max(0, v - 45) * 4))
+    bulb = bulb.filter(ImageFilter.GaussianBlur(1.2))
+    img = Image.composite(Image.new('RGB', img.size, (255, 233, 172)), img, bulb)
+    gold = Image.composite(Image.new('RGB', img.size, (255, 176, 62)), Image.new('RGB', img.size), bulb)
+    for radius, power in ((8, 1.15), (26, 1.1)):
+        glow = gold.filter(ImageFilter.GaussianBlur(radius)).point(lambda v: min(255, int(v * power)))
+        img = ImageChops.screen(img, glow)
+    # Işıma ampulün kendi rengini yıkamasın.
+    return Image.composite(Image.new('RGB', img.size, (255, 243, 205)), img, bulb.point(lambda v: v * 4 // 5))
+
+
+LOGO = lit(Image.open(Path(__file__).parent / 'logo.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS))
 
 
 def bulbs():
@@ -47,7 +64,7 @@ def vector(name, layers, unit=24):
 
 
 def square(size, keep):
-    """Logonun ortasından [keep] oranında kare; küçük boyda ışıklar sönmesin."""
+    """Logonun ortasından [keep] oranında kare."""
     w = LOGO.width
     e = round(w * (1 - keep) / 2)
     if e >= 0:
@@ -62,15 +79,11 @@ def square(size, keep):
                 if y:
                     tile = tile.transpose(Image.FLIP_TOP_BOTTOM)
                 img.paste(tile, (x * w - e, y * w - e))
-    img = img.resize((size, size), Image.LANCZOS)
-    if size < 512:
-        img = ImageEnhance.Brightness(img).enhance(1.12)
-        img = ImageEnhance.Contrast(img).enhance(1.1)
-    return img
+    return img.resize((size, size), Image.LANCZOS)
 
 
 def rounded(size):
-    big = square(size * 4, 0.84)
+    big = square(size * 4, 1)
     mask = Image.new('L', big.size, 0)
     ImageDraw.Draw(mask).rounded_rectangle(
         [0, 0, big.width - 1, big.width - 1], big.width * .23, fill=255)
@@ -84,6 +97,6 @@ vector('splash_crescent', [('#3A4684', 1)])
 for density, scale in dict(mdpi=1, hdpi=1.5, xhdpi=2, xxhdpi=3, xxxhdpi=4).items():
     folder = RES / f'mipmap-{density}'
     rounded(int(48 * scale)).save(folder / 'launcher_icon.png')
-    # 108 dp'nin yalnızca ortadaki 72 dp'si görünür; hilal onun içine sığar.
-    square(int(108 * scale), 1.2).save(folder / 'launcher_art.webp', quality=90)
-square(512, 0.84).save(Path(__file__).parent / 'store/icon_512.png')
+    # 108 dp'nin yalnızca ortadaki 72 dp'si görünür; logonun tamamı oraya sığar.
+    square(int(108 * scale), 1.5).save(folder / 'launcher_art.webp', quality=95)
+square(512, 1).save(Path(__file__).parent / 'store/icon_512.png')
